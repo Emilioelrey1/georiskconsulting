@@ -94,13 +94,25 @@ const AJENOS = Object.entries(OTROS).flatMap(([edo, cs]) => [
   ...(edo && !(edo in APODOS) ? [{ p: partes(edo), c: null, n: edo, edos: [] }] : []),
 ]).concat(["edomex", "edo mex", "edo de mexico"].map((a) => ({ p: a.split(" "), c: null, n: "Estado de México", edos: [] })));
 
-// Lista de búsqueda, de nombres largos a cortos: "Nuevo Laredo" se prueba antes que "Laredo"
+// Con la lista completa del país, cada lugar trae su estado y se dice también con su nombre corto ("Tepeji" por Tepeji del Río de Ocampo)
+const ABREVIA = { 1: "ags", 2: "bc,b c,baja california norte", 3: "bcs,b c s", 4: "camp", 5: "coah", 6: "col", 7: "chis", 8: "chih", 9: "cdmx,df,d f,distrito federal", 10: "dgo", 11: "gto", 12: "gro", 13: "hgo", 14: "jal", 15: "edomex,edo mex,edo de mexico,edo de mex", 16: "mich", 17: "mor", 18: "nay", 19: "nl,n l", 20: "oax", 21: "pue", 22: "qro", 23: "q roo,qroo", 24: "slp,s l p", 25: "sin", 26: "son", 27: "tab", 28: "tamps,tam", 29: "tlax", 30: "ver", 31: "yuc", 32: "zac" };
+const MAS = { "Cuautitlán Izcalli": "izcalli", "Xalapa": "jalapa", "Tepotzotlán": "tepozotlan", "Ciudad Obregón": "obregon", "Ciudad Victoria": "victoria", "Coatzacoalcos": "coatza", "Oaxaca de Juárez": "oaxaca", "Tuxtla Gutiérrez": "tuxtla", "Playa del Carmen": "playa", "Puerto Vallarta": "vallarta", "Ciudad del Carmen": "carmen,isla del carmen", "Los Mochis": "topolobampo,mochis", "Paraíso": "dos bocas", "Tapachula": "puerto chiapas", "Cancún": "aeropuerto de cancun" };
+const VOCABLO = (p) => [COMUNES, UNIDADES, SALE, LLEGA, CARGA_EN, PARADA, CORRIGE, OTRO_COSTO, FLETE, LUGAR, MESES, HORAS, PESOS, DOLARES].some((L) => L.has(p)) || PARTES.has(p) || DIAS.has(p) || UNI.has(p) || DEC.has(p) || CEN.has(p);
+const INDICES = new WeakMap();
+// Lista de búsqueda, de nombres largos a cortos: "Nuevo Laredo" se prueba antes que "Laredo". g = qué tan probable es que hablen de ese lugar
 function indice(ciudades) {
-  const propias = ciudades.flatMap(({ n }, c) => {
-    const [ap, edos] = Object.hasOwn(APODOS, n) ? APODOS[n] : ["", ""], e = nombres(edos).map(partes);
-    return [norma(n), ...nombres(ap)].map((a) => ({ p: a.split(" "), c, n, edos: e }));
+  if (INDICES.has(ciudades)) return INDICES.get(ciudades);
+  const todas = ciudades.length > 100, dicho = new Map();
+  if (todas) for (const { n, alias = [] } of ciudades) for (const a of [n, ...alias]) { const k = norma(a); dicho.set(k, (dicho.get(k) ?? 0) + 1); }
+  const propias = ciudades.flatMap(({ n, e, estado, hab = 1, alias = [] }, c) => {
+    const vieja = Object.hasOwn(APODOS, n) && (!todas || c < 26), [ap, edos] = vieja ? APODOS[n] : ["", ""], L = new Map(), pon = (a, g) => { const k = norma(a).replace(/[^a-z0-9ñ ]+/g, " ").replace(/\s+/g, " ").trim(); if (k && !(L.get(k) >= g)) L.set(k, g); };
+    pon(n, 1); for (const a of nombres(ap)) if (!todas || !dicho.has(a)) pon(a, 1); if (todas) for (const a of nombres(MAS[n] ?? "")) pon(a, .9); for (const a of alias) pon(a, .7);
+    if (todas) for (const a of [...L.keys()]) { const w = a.split(" "), k = w.findIndex((x, i) => i && (x === "de" || x === "del")); if (k > 0 && !(k === 1 && (w[0].length < 4 || PREFIJO.has(w[0]) || LUGAR.has(w[0])))) pon(w.slice(0, k).join(" "), .6); if (w.length > 1 && (w[0] === "ciudad" || w[0] === "heroica")) pon(w.slice(w[1] === "de" && w.length > 2 ? 2 : 1).join(" "), .8); }
+    const E = todas ? [estado, ...nombres(ABREVIA[e] ?? "")].map(partes) : nombres(edos).map(partes), peso = (todas && c < 26 ? 1e6 : 1) * Math.max(1, hab);
+    const suyo = norma(n); return [...L].map(([a, g]) => ({ p: a.split(" "), c, n, propio: a === suyo, edos: E, g: g * peso, vieja: c < 26, hab }));
   });
-  return [...propias, ...AJENOS].sort((a, b) => b.p.length - a.p.length);
+  const ajenos = todas ? AJENOS.filter((x) => !x.edos.length && !dicho.has(x.p.join(" ")) && !propias.some((y) => y.p.join(" ") === x.p.join(" "))) : AJENOS;
+  const L = [...propias, ...ajenos].sort((a, b) => b.p.length - a.p.length || (b.g ?? 0) - (a.g ?? 0)); INDICES.set(ciudades, L); return L;
 }
 
 // Letras de diferencia entre dos palabras (cambiar, quitar, poner o voltear dos seguidas)
@@ -290,7 +302,7 @@ export function entender(texto, ciudades, { ahora = new Date(), previo = null } 
     if (doble) { suelta ??= doble; usar(i, i + 2); continue; }
     if (p === "pasado" && t(i + 1) === "manana") { dia = "pasado mañana"; usar(i, i + 2); continue; }
     if (p === "manana" && a !== "la") { dia ??= "mañana"; usar(i, i + 1); continue; }
-    if (DIAS.has(p)) { dia ??= DIAS.get(p); usar(i, i + 1); continue; }
+    if (DIAS.has(p) && a !== "santo") { dia ??= DIAS.get(p); usar(i, i + 1); continue; }
     if (p === "fin" && t(i + 1) === "de" && t(i + 2) === "semana") { dia ??= "fin de semana"; usar(i, i + 3); continue; }
     if (!PARTES.has(p) || (p === "dia" && a !== "de") || (p === "tarde" && !lista("la esta de en media").has(a)) || (p === "temprano" && a === "mas") || a === "buena") continue;
     if (a === "esta") dia ??= "hoy";
@@ -314,8 +326,16 @@ export function entender(texto, ciudades, { ahora = new Date(), previo = null } 
   const cargas = montos.filter((m) => !m.flete), valor = elegir(cargas.length ? cargas : montos)?.v ?? null;       // "flete de 30 mil y carga de 2 millones"
 
   // ----- ciudades -----
+  const gritado = T.every((x) => x.o === x.o.toUpperCase()), mayus = (i) => !gritado && T[i] && !T[i].c && T[i].o[0] !== T[i].o[0].toLowerCase();
   const cabe = (p, i, igual) => p.every((x, k) => t(i + k) && igual(t(i + k), x));
-  const buscar = (i) => (t(i) ? IND.find((e) => cabe(e.p, i, (a, b) => a === b)) ?? IND.find((e) => e.c !== null && cabe(e.p, i, parecida)) : null);
+  const todas = ciudades.length > 100, tal = (a, b) => a === b;
+  function buscar(i) {
+    if (!t(i)) return null; if (!todas) return IND.find((e) => cabe(e.p, i, tal)) ?? IND.find((e) => e.c !== null && cabe(e.p, i, parecida));
+    const L = IND.filter((e) => e.p[0] === t(i) && cabe(e.p, i, tal)); if (!L.length) return IND.find((e) => e.c !== null && e.hab >= 60 && cabe(e.p, i, parecida)) ?? null;
+    const largo = L[0].p.length, igual = L.filter((e) => e.p.length === largo), con = L.filter((e) => e.edos.some((p) => cabe(p, i + e.p.length, tal)) && !(igual[0].vieja && !e.vieja && !e.propio && e.hab < 60));
+    // Si dice el estado, manda el estado. Si no, el lugar más grande con ese nombre, y se avisa cuando hay otro parecido en tamaño
+    const e = con[0] && con[0].p.length >= largo - 1 ? con[0] : igual[0], otra = e === igual[0] && !con.length ? igual.find((x) => x.c !== null && x.c !== e.c && x.g > .2 * e.g) : null; return otra ? { ...e, otra: otra.c } : e;
+  }
   // Papel según lo que va antes: "o" origen, "d" destino, "x" se ignora, "" no se dijo
   function papel(i, e) {
     let k = i - 1, art = false;
@@ -340,15 +360,16 @@ export function entender(texto, ciudades, { ahora = new Date(), previo = null } 
   const M = [];
   for (let i = 0; i < T.length; i++) {
     const e = buscar(i); if (!e) continue;
-    const m = { i, f: i + e.p.length, c: e.c, n: e.n, r: papel(i, e) }, s = e.edos.find((p) => cabe(p, m.f, (a, b) => a === b));
-    if (s) m.f += s.length;
+    const m = { i, f: i + e.p.length, c: e.c, n: e.n, r: papel(i, e), otra: e.otra ?? null }, s = e.edos.find((p) => cabe(p, m.f, (a, b) => a === b));
+    // Un nombre chico que también es palabra común solo cuenta si va con mayúscula o donde va un lugar
+    if (todas && !e.vieja && e.c !== null && !s && e.p.length === 1 && (VOCABLO(e.p[0]) || (m.r === "" && e.hab < 60 && T.length > 4)) && !mayus(i)) continue;
+    if (s) { m.edo = [m.f, m.f + s.length]; m.f += s.length; }
     if (M.at(-1)?.r === "x?" && M.at(-1).f === i) M.at(-1).r = "";   // "por la México-Puebla" es el nombre de la carretera
     if (M.at(-1)?.r === "fuera" && w(i - 1) === "por") m.r = "";     // "cambia Puebla por Toluca"
     usar(i, m.f); M.push(m); i = m.f - 1;
   }
 
   // Un lugar que no está en ninguna lista. Se reconoce por la posición ("de puebla a huatusco") o por la mayúscula.
-  const gritado = T.every((x) => x.o === x.o.toUpperCase()), mayus = (i) => !gritado && t(i) !== "" && !T[i].c && T[i].o[0] !== T[i].o[0].toLowerCase();
   const rara = (i) => t(i).length > 2 && !T[i].c && !COMUNES.has(t(i)) && (mayus(i) || !infinitivo(t(i)));
   function nombre(i) {
     let a = i; while (["la", "el", "los", "las"].includes(t(i))) i++;
@@ -371,6 +392,8 @@ export function entender(texto, ciudades, { ahora = new Date(), previo = null } 
     return r;
   }
 
+  // "tehuacan puebla": si solo hay un lugar y lo que sigue es una ciudad además de un estado, son dos lugares
+  if (todas && M.length === 1 && M[0].edo && M[0].r === "" && !previo) { const [a, b] = M[0].edo, k = T.slice(a, b).map((x) => x.t).join(" "), y = IND.find((e) => e.vieja && e.p.join(" ") === k); if (y && y.c !== M[0].c) { M[0].f = a; M.push({ i: a, f: b, c: y.c, n: y.n, r: "", otra: null }); } }
   let o = null, d = null, ultimo = "", corregido = false, desde = -1;
   for (const m of M) {
     if (desde >= 0 && corrige(desde, m.i)) corregido = true; desde = m.f;
@@ -403,6 +426,8 @@ export function entender(texto, ciudades, { ahora = new Date(), previo = null } 
   else if (!o && sueltas.length) o = sueltas[0];
   else if (!d && sueltas.length) d = sueltas.at(-1);
 
+  // "Guadalupe a Fresnillo": entre dos lugares con el mismo nombre, el que está en el estado de la otra punta
+  if (todas) for (const [x, y] of [[o, d], [d, o]]) if (x?.otra != null && y && y.c !== null && ciudades[x.otra].e === ciudades[y.c].e && ciudades[x.c].e !== ciudades[y.c].e) { x.c = x.otra; x.otra = null; }
   let origen = o ? o.c : po, destino = d ? d.c : pd;
   if (origen !== null && origen === destino) { if (d && !o) origen = null; else destino = null; }
   let desconocido = o && o.c === null ? o.n : d && d.c === null ? d.n : null;
@@ -412,6 +437,7 @@ export function entender(texto, ciudades, { ahora = new Date(), previo = null } 
   return {
     origen, destino, hora: sale ?? numeroO(previo?.hora, null), valor: valor ?? numeroO(previo?.valor, null), dia: dia ?? previo?.dia ?? null,
     faltan: [origen === null && "origen", destino === null && "destino"].filter(Boolean), desconocido,
+    dudas: [o, d].filter((x) => x && x.c !== null && x.otra != null).map((x) => [x.c, x.otra]),
   };
 }
 

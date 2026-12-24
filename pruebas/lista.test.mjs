@@ -1,5 +1,5 @@
 import { leer, ordenar } from "../js/lista.js"; import fs from "fs";
-const R = JSON.parse(fs.readFileSync(new URL("../datos/rutas.json", import.meta.url))), C = R.ciudades; let bien = 0, mal = 0;
+const R = JSON.parse(fs.readFileSync(new URL("./rutas26.json", import.meta.url))), C = R.ciudades; let bien = 0, mal = 0;
 const ver = (nombre, texto, espera) => { const { bien: b, mal: m } = leer(texto, C, { hora: 9 }); const sale = b.map((x) => [C[x.origen].n, C[x.destino].n, x.hora, x.valor, Math.round(x.viajes * 10) / 10]); const ok = JSON.stringify(sale) === JSON.stringify(espera); ok ? bien++ : mal++; if (!ok) console.log("MAL", nombre, JSON.stringify(sale), m); };
 const P = "Puebla", V = "Veracruz", t = (...c) => c.join("\t");
 ver("cinco columnas", t(P, V, "04:00", "2000000", "40"), [[P, V, 4, 2e6, 40]]);

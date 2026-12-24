@@ -61,13 +61,15 @@
       <p class="cifra" id="r-cifra"></p>
       <p class="rango" id="r-rango"></p>
       <ul id="r-consejos"></ul>
-      <p class="total" id="r-total"></p>
-      <a class="mandar" id="whats" target="_blank" rel="noopener">Mandar por WhatsApp</a>
     </div>
     <div class="boleto" id="boleto">
       <h3>Lo que cuesta este viaje</h3>
       <dl id="r-cuenta"></dl>
+    </div>
+    <div class="senal resto">
+      <ul id="r-mas"></ul>
       <p class="nota" id="r-nota"></p>
+      <a class="mandar" id="whats" target="_blank" rel="noopener">Mandar por WhatsApp</a>
     </div>
   </article>
 </section>
@@ -157,25 +159,25 @@
       <div><h3>Prueba en una ruta</h3><p>Durante 60 a 90 días comparamos el mapa con los robos y las alertas que ya tiene tu empresa. Al final ves dónde coincide y dónde no. El precio de lo que sigue se acuerda antes de empezar.</p></div>
       <div><h3>Diagnóstico de tus rutas</h3><p>Un reporte con los municipios y las horas que juntan el riesgo de tus rutas, y desde qué valor de carga se paga un desvío.</p></div>
       <div><h3>Seguimiento mensual</h3><p>El riesgo de tus rutas actualizado con cada dato oficial nuevo, y el error del mes anterior por escrito.</p></div>
+      <p class="reserva">Aquí solo salen cifras municipales que ya eran públicas. El pronóstico por municipio y por hora se entrega con acuerdo de confidencialidad, porque un mapa fino también le sirve a quien roba.</p>
     </div>
     <aside class="muestra" id="muestra" aria-label="Muestra de un diagnóstico"></aside>
   </div>
-  <p class="reserva">Aquí solo salen cifras municipales que ya eran públicas. El pronóstico por municipio y por hora se entrega con acuerdo de confidencialidad, porque un mapa fino también le sirve a quien roba.</p>
 </section>
 
-<section id="limites" aria-labelledby="t-limites">
+<section id="limites" class="hoja" aria-labelledby="t-limites">
   <h2 id="t-limites">Lo que todavía no sabemos</h2>
   <dl class="limites">
-    <div><dt>Si la probabilidad por viaje acierta</dt><dd>Se probó el conteo por municipio y por mes. Un robo es tan raro por viaje que comprobar la cifra exacta pide decenas de miles de viajes. Úsala para comparar horas y rutas, no como certeza.</dd></div>
-    <div><dt>En qué kilómetro</dt><dd>El dato público llega por municipio y por mes. Un punto malo de cinco kilómetros queda diluido, así que la diferencia real entre dos rutas suele ser mayor.</dd></div>
-    <div><dt>Qué tan peligrosa es cada hora</dt><dd>Usamos cuatro reportes de Overhaul, de 2025 y 2026, y el tránsito de camiones que midió el IMT en 2023 en tres autopistas. Según el reporte, la madrugada queda entre 1.3 y 1.7 veces el promedio. La Fiscalía de la capital, Jalisco y el gremio dan cerca de 1.6. La encuesta del INEGI a empresas, que incluye el reparto en ciudad, da menos de 1. El dato viene en cuatro turnos de seis horas y el mapa suaviza el paso de uno a otro.</dd></div>
-    <div><dt>Qué mercancía buscan</dt><dd>No hay dato público de cuántos camiones llevan cada producto, así que el cálculo no distingue la carga por tipo.</dd></div>
-    <div><dt>Otros peligros del camino</dt><dd>No mide extorsión, secuestro, bloqueos ni accidentes. Tampoco revisa cierres ni límites de peso.</dd></div>
+    <div><dt>Si la probabilidad por viaje acierta</dt><dd>Se probó el conteo por municipio y por mes. Un robo es tan raro por viaje que comprobar la cifra exacta pide decenas de miles de viajes. Úsala para comparar horas y rutas, no como certeza.</dd><dd class="falta"><b>Haría falta</b> Los viajes y los robos de una flota grande.</dd></div>
+    <div><dt>En qué kilómetro</dt><dd>El dato público llega por municipio y por mes. Un punto malo de cinco kilómetros queda diluido, así que la diferencia real entre dos rutas suele ser mayor.</dd><dd class="falta"><b>Haría falta</b> El kilómetro de cada denuncia, o los robos que ya tiene registrados tu empresa.</dd></div>
+    <div><dt>Qué tan peligrosa es cada hora</dt><dd>Usamos cuatro reportes de Overhaul, de 2025 y 2026, y el tránsito de camiones que midió el IMT en 2023 en tres autopistas. Según el reporte, la madrugada queda entre 1.3 y 1.7 veces el promedio. La Fiscalía de la capital, Jalisco y el gremio dan cerca de 1.6. La encuesta del INEGI a empresas, que incluye el reparto en ciudad, da menos de 1. El dato viene en cuatro turnos de seis horas y el mapa suaviza el paso de uno a otro.</dd><dd class="falta"><b>Haría falta</b> La hora de cada denuncia.</dd></div>
+    <div><dt>Qué mercancía buscan</dt><dd>No hay dato público de cuántos camiones llevan cada producto, así que el cálculo no distingue la carga por tipo.</dd><dd class="falta"><b>Haría falta</b> Cuántos camiones llevan cada producto.</dd></div>
+    <div><dt>Otros peligros del camino</dt><dd>No mide extorsión, secuestro, bloqueos ni accidentes. Tampoco revisa cierres ni límites de peso.</dd><dd class="falta"><b>Haría falta</b> Un modelo aparte para cada peligro.</dd></div>
   </dl>
   <details class="metodo"><summary>Cómo se calcula y de dónde salen los datos</summary>
     <p>El modelo pronostica las denuncias de cada municipio, corrige los estados donde el robo casi no aparece en la fiscalía estatal con los vehículos pesados asegurados que se robaron, divide entre los camiones que pasan y ajusta por la hora. Donde el registro es malo, ningún municipio baja del promedio que dan las aseguradoras para su estado. AMIS junta a 17 estados, entre ellos Guerrero y Zacatecas, en un solo renglón. Ahí usamos el promedio del grupo, que puede quedarse corto, y no proponemos desvíos por esos caminos.</p>
     <p>En los diez estados que publica Overhaul para el tercer trimestre de 2026, las fiscalías estatales reparten 39 % de los robos en el estado equivocado. Con el dato de las aseguradoras baja a 10 %.</p>
-    <p>La cuenta usa diésel a 26.99 pesos por litro, 2.3 kilómetros por litro, 302 pesos por hora de camión y casetas de cinco ejes, en su mayoría estimadas. El rendimiento y las velocidades son supuestos y se cambian por los de cada flota.</p>
+    <p>La cuenta usa diésel a 26.99 pesos por litro, 2.3 kilómetros por litro, 302 pesos por hora de camión y casetas de un tráiler de cinco ejes. La tarifa es la oficial en las autopistas por donde pasa 91 % de la carga que usa cuota, y en el resto se estima con la mediana por kilómetro. El rendimiento y las velocidades son supuestos y se cambian por los de cada flota.</p>
     <p>Los descansos son los de la NOM-087, 30 minutos después de cada 5 horas al volante y 8 horas seguidas al juntar 14. En un estudio con choferes de carga, dos pausas de unos 30 minutos alcanzaron para un viaje de 10 horas. En otro, los horarios que incluyen manejar de medianoche a las 6 se asociaron con más del triple de probabilidad de chocar. La probabilidad de robo todavía no cuenta las pausas.</p>
     <h3>Riesgo por estado</h3>
     <div class="tabla" id="tabla-estados" tabindex="0" role="region" aria-label="Robos por camión que pasa, por estado"></div>
@@ -192,6 +194,7 @@
       <li><a href="https://www.over-haul.com/reports/mexico-cargo-theft-report">Overhaul, robo de carga en México, anual 2025 y trimestres de 2026</a></li>
       <li><a href="https://www.tyt.com.mx/nota/robo-al-autotransporte-de-carga-crece-6-7-en-2022">TyT, robo por fuero en 2022 con datos de la FGR</a></li>
       <li><a href="https://clusterindustrial.com.mx/el-31-del-robo-de-carga-en-mexico-ocurrio-en-la-madrugada-durante-el-tercer-trimestre-overhaul/">Overhaul, robo de carga, tercer trimestre de 2026</a></li>
+      <li><a href="http://app.sct.gob.mx/sibuac_internet/ControllerUI?action=cmdEscogeRuta">SICT, Traza tu ruta y tarifas vigentes, diciembre de 2026</a></li>
       <li><a href="https://pot.capufe.mx/gobmx/transparencia/Doc/TransparenciaF/Tarifas/Vigentes/2026/Tarifas-vigentes-2026.pdf">CAPUFE, tarifas desde el 30 de noviembre de 2026</a></li>
     </ul>
   </details>
@@ -199,10 +202,10 @@
 
 <section id="quien" class="quien" aria-labelledby="t-quien">
   <h2 id="t-quien">Quién soy</h2>
-  <div>
-    <p class="grande">Soy Juan Emilio Cruz Lara. Estudio la violencia y el delito con datos públicos, y con eso hice GeoRisk.</p>
-    <p>Soy licenciado en Ciencias Políticas y Administración Pública y especialista en Seguridad Pública por la UNAM, donde también curso la Maestría en Política Criminal.</p>
-    <p>Quiero que quien mueve carga en México sepa cuánto arriesga en cada ruta y a cada hora, y que también vea en qué fallamos.</p>
+  <p class="grande">Soy Juan Emilio Cruz Lara. Estudio la violencia y el delito con datos públicos, y con eso hice GeoRisk.</p>
+  <div class="datos">
+    <p><b>Formación</b> Soy licenciado en Ciencias Políticas y Administración Pública y especialista en Seguridad Pública por la UNAM, donde también curso la Maestría en Política Criminal.</p>
+    <p><b>Para qué</b> Quiero que quien mueve carga en México sepa cuánto arriesga en cada ruta y a cada hora, y que también vea en qué fallamos.</p>
   </div>
 </section>
 </div>
