@@ -1,0 +1,177 @@
+import { luz, css, factorHora } from "./luz.js";
+import { crearMapa } from "./mapa.js";
+import { entender, responder, redondo } from "./consulta.js";
+
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const raiz = document.documentElement, quieto = matchMedia("(prefers-reduced-motion: reduce)");
+const pesos = (n) => Math.round(n).toLocaleString("es-MX"), hh = (h) => { const m = Math.round(h * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+const corto = (n) => n >= 1e6 ? `${(n / 1e6).toLocaleString("es-MX", { maximumFractionDigits: 1 })} ${n === 1e6 ? "millón" : "millones"}` : pesos(n);
+const tarda = (h) => { const m = Math.round(h * 60 / 5) * 5; return Math.abs(m) < 5 ? "lo mismo" : `${Math.abs(m) < 90 ? Math.abs(m) + " minutos" : Math.abs(h).toFixed(1) + " horas"} ${m > 0 ? "más" : "menos"}`; };
+const traer = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
+const estado = { hora: 22, q: null, r: null, modo: "corregido", voz: false };
+let PAIS = [], mapa = null, franja = [1, 1, 1, 1], rutas = null, ciudades = [], letreros = [], escena = "inicio", parcial = null, pendiente = null;
+
+// ---------- hora y luz ----------
+function ponerHora(h, { desde = "barra" } = {}) {
+  estado.hora = h; const p = luz(h), s = raiz.style;
+  for (const k of ["mar", "tinta"]) s.setProperty("--" + k, css(p[k]));
+  const U = p.claro ? ["#e3e2d9", "#f0eee6", "#42444c"] : ["#152138", "#1b2a46", "#bec8da"]; ["suelo", "panel", "tinta2"].forEach((k, i) => s.setProperty("--" + k, U[i]));
+  const v = Math.max(0, 1 - Math.abs((h % 24) - 7.2) / 2.1, 1 - Math.abs((h % 24) - 17.6) / 2.6); s.setProperty("--velo", `${Math.round(94 * Math.min(1, v * 3))}%`);
+  s.setProperty("--verde", p.claro ? "#00633f" : "#6fd0a6"); s.setProperty("--linea", p.claro ? "rgb(28 30 36 / .3)" : "rgb(240 243 248 / .24)"); s.setProperty("--foco", p.claro ? "#a8260f" : "#ffb23e");
+  $('meta[name="theme-color"]').content = css(p.mar);
+  $$("[data-hora]").forEach((e) => { e.textContent = hh(h); });
+  const f = factorHora(h, franja); $("#factor").textContent = f > 1.08 ? `${f.toFixed(1)} veces el riesgo promedio del día` : f < .92 ? `${Math.round(100 * (1 - f))} % menos riesgo que el promedio del día` : "Riesgo cercano al promedio del día";
+  const b = $("#hora"); if (desde !== "barra") b.value = h; b.setAttribute("aria-valuetext", `${hh(h)}. ${$("#factor").textContent}`);
+  mapa?.hora(h, { suave: desde !== "dia" });
+  if (estado.q && desde !== "consulta") { estado.q.hora = h % 24; pintar(false); }
+}
+let dia = 0;
+function verDia() {
+  const b = $("#dia"); if (dia) { cancelAnimationFrame(dia); dia = 0; b.textContent = "Ver un día completo"; return; }
+  b.textContent = "Detener"; const h0 = estado.hora, t0 = performance.now(), D = quieto.matches ? 24000 : 14000; let paso = -1;
+  const f = (t) => { const u = Math.min(1, (t - t0) / D), h = (h0 + 24 * u) % 24, k = quieto.matches ? Math.floor(h) : h; if (k !== paso) { paso = k; ponerHora(k, { desde: "dia" }); } if (u < 1) dia = requestAnimationFrame(f); else { dia = 0; b.textContent = "Ver un día completo"; ponerHora(h0, { desde: "dia" }); } };
+  dia = requestAnimationFrame(f);
+}
+
+// ---------- respuesta ----------
+function pintar(mover = true) {
+  const { q } = estado, r = responder(q, rutas); estado.r = r; if (!r) return;
+  const A = r.conviene === "desvio" ? r.desvio : r.principal, na = ciudades[q.origen].n, nb = ciudades[q.destino].n, li = [];
+  $("#r-ruta").textContent = `${na} a ${nb}`;
+  $("#r-cifra").innerHTML = `1 de cada ${redondo(A.unoEn)} viajes <small>es el riesgo de robo ${r.conviene === "desvio" ? "por el desvío, " : ""}si sale a las ${hh(q.hora)}</small>`;
+  $("#r-rango").textContent = `Con otros supuestos razonables va de 1 en ${redondo(A.unoEnBajo)} a 1 en ${redondo(A.unoEnAlto)}.`;
+  if (A.horas < 12 && r.ahorroHora > 0 && Math.abs(r.mejorHora - q.hora) >= 1 && r.unoEnMejor > 1.15 * A.unoEn) li.push(`Salir a las ${hh(r.mejorHora)} lo baja a 1 de cada ${redondo(r.unoEnMejor)}. <button type="button" data-ir="${r.mejorHora}">Probar esa hora</button>`);
+  else if (A.horas < 12) li.push("Ya estás en una de las mejores horas para salir.");
+  else li.push("El viaje pasa de 12 horas y el cálculo no incluye descansos, así que no proponemos hora de salida.");
+  const caseta = r.ahorroCasetas > 100 ? ` Además ahorraría cerca de ${redondo(r.ahorroCasetas)} pesos en casetas, según tarifas en parte estimadas.` : "";
+  if (r.conviene === "desvio") li.push(`Este cálculo usa un desvío. Baja el riesgo ${Math.round(100 * r.bajaRiesgo)} % y tarda ${tarda(r.desvio.horas - r.principal.horas)} que la ruta principal, que va en 1 de ${redondo(r.principal.unoEn)}.${caseta}`);
+  else if (r.desvio && r.valorDeCorte) li.push(`Hay un desvío con ${Math.round(100 * r.bajaRiesgo)} % menos riesgo. Evitar el robo lo paga con cargas de más de ${corto(Math.ceil(r.valorDeCorte / 1e5) * 1e5)}.${caseta}`);
+  else li.push("No encontramos un desvío que valga la pena. Tendría que bajar el riesgo 20 % sin alargar mucho el viaje ni cruzar más zonas mal registradas.");
+  $("#r-consejos").innerHTML = li.map((x) => `<li>${x}</li>`).join("");
+  $("#r-cuenta").innerHTML = [["Distancia y tiempo", `${pesos(A.km)} km, ${A.horas.toFixed(1)} h`], ["Diésel", pesos(A.diesel)], [A.casetaEstimada > .1 ? "Casetas, en parte estimadas" : "Casetas", pesos(A.casetas)], ["Tiempo de la unidad", pesos(A.tiempo)], [`Pérdida esperada con ${corto(q.valor)}`, pesos(A.perdida)], ["Costo por viaje, en pesos", pesos(A.operacion + A.perdida), "suma"], ["Pérdida al año con 100 viajes al mes", pesos(Math.round(A.perdida * 12) * 100)]].map(([a, b, c]) => `<dt${c ? ' class="suma"' : ""}>${a}</dt><dd${c ? ' class="suma"' : ""}>${b}</dd>`).join("");
+  $("#r-nota").textContent = `${estado.cerca ? `Usamos ${estado.cerca[1]} porque queda junto a ${estado.cerca[0]}. ` : ""}Es una estimación con datos públicos, todavía sin probar contra viajes reales.${A.mal >= .4 ? ` El ${Math.round(100 * A.mal)} % de este riesgo viene de zonas mal registradas por la fiscalía.` : ""}${A.sinDato >= .2 ? ` El ${Math.round(100 * A.sinDato)} % del camino cruza estados sin cifra propia de las aseguradoras, así que el riesgo real puede ser mayor.` : ""}`;
+  $("#respuesta").hidden = false; $("#inicio").classList.add("con-respuesta");
+  const tr = `${na} a ${nb}, salida ${hh(q.hora)}, carga de ${pesos(q.valor)} pesos`;
+  $("#correo").href = `mailto:georisk.latam@gmail.com?subject=${encodeURIComponent("Piloto GeoRisk, " + na + " a " + nb)}&body=${encodeURIComponent("Hola. Me interesa esta ruta.\n\n" + tr + "\n\nEmpresa y número de unidades\n")}`;
+  if (mover) {
+    const g = (x) => x && (q.origen < q.destino ? x.geo : voltear(x.geo));
+    mapa?.ruta({ geo: g(r.principal), desvio: r.desvio ? g(r.desvio) : null, principal: r.conviene === "desvio" ? "desvio" : "geo" }); encuadre(); marcarCiudades();
+    guardarEnlace();
+  }
+}
+const voltear = (g) => { const o = []; for (let i = g.length - 2; i >= 0; i -= 2) o.push(g[i], g[i + 1]); return o; };
+function encuadre() {
+  if (!estado.r || !mapa) return; const a = innerWidth <= 900, caja = $("#respuesta").getBoundingClientRect(), izq = $("#inicio .mando").getBoundingClientRect();
+  mapa.encuadrar([...estado.r.principal.geo, ...(estado.r.desvio?.geo ?? [])], a ? { arriba: 84, derecha: 40, abajo: innerHeight * .64, izquierda: 40 } : { arriba: 110, derecha: Math.max(40, innerWidth - caja.left + 70), abajo: innerHeight - izq.top + 34, izquierda: 90 });
+}
+const punto = (n) => ciudades.find((c) => c.n === n).p, chico = () => innerWidth <= 900;
+const frase = (q) => `De ${ciudades[q.origen].n} a ${ciudades[q.destino].n} a las ${hh(q.hora)} con ${pesos(q.valor)} pesos`;
+function guardarEnlace() { if (!estado.q) return; const t = frase(estado.q); $("#texto").value = t; try { history.replaceState(null, "", `${location.pathname}#q=${encodeURIComponent(t)}`); } catch {} }
+function verPais() { // el país a la derecha, para que el texto quede sobre el Pacífico
+  if (chico()) mapa?.encuadrar(PAIS, { arriba: 76, derecha: 14, abajo: innerHeight * .56, izquierda: 14 }); else mapa?.encuadrar(PAIS, { arriba: 84, derecha: 34, abajo: 118, izquierda: Math.min(innerWidth * .24, 400) });
+}
+function verCorredor() { const p = ["Ciudad de México", "Toluca", "Pachuca", "Querétaro", "San Luis Potosí"].flatMap(punto); mapa?.encuadrar(p, chico() ? { arriba: 80, derecha: 30, abajo: innerHeight * .62, izquierda: 30 } : { arriba: 130, derecha: 90, abajo: 190, izquierda: Math.min(innerWidth * .5, 720) }); }
+function cerrar() {
+  estado.q = estado.r = null; $("#respuesta").hidden = true; $("#inicio").classList.remove("con-respuesta"); mapa?.ruta(null); verPais(); marcarCiudades(); $("#aviso").textContent = "";
+  $("#correo").href = "mailto:georisk.latam@gmail.com?subject=Piloto%20GeoRisk"; try { history.replaceState(null, "", location.pathname); } catch {} $("#texto").focus({ preventScroll: true });
+}
+const VECINOS = [[/\b(atizap[aá]n|naucalpan|cuautitl[aá]n(?: izcalli)?|tultitl[aá]n|tepotzotl[aá]n|lecher[ií]a)(?!\p{L})/iu, "Tlalnepantla"], [/\b(coacalco|tec[aá]mac)(?!\p{L})/iu, "Ecatepec"]], titulo = (t) => t.toLowerCase().replace(/(^|\s)\p{L}/gu, (x) => x.toUpperCase());
+function preguntar(texto, { hablado = false } = {}) {
+  const av = $("#aviso"), q0 = estado.q; if (!texto.trim()) { av.textContent = "Escribe de dónde sale y a dónde va, por ejemplo «de Puebla a Veracruz»."; return; }
+  const e = entender(texto, ciudades, { previo: q0 ?? parcial });
+  const solo = entender(texto, ciudades), igual = q0 && e.origen === q0.origen && e.destino === q0.destino && (e.hora ?? q0.hora) === q0.hora && (e.valor ?? q0.valor) === q0.valor;
+  if (igual && !e.desconocido && [solo.origen, solo.destino, solo.hora, solo.valor].every((x) => x === null)) { av.textContent = "No entendimos qué cambiar. Prueba con «¿y al mediodía?» o «¿y con 8 millones?»."; return; }
+  if (!q0) { e.hora ??= parcial?.hora ?? null; e.valor ??= parcial?.valor ?? null; }
+  if (e.desconocido) { av.textContent = `Todavía no tenemos «${e.desconocido}» en esta página. Prueba con ${ciudades.slice(0, 5).map((c) => c.n).join(", ")} u otra de las ${ciudades.length} ciudades del mapa.`; return; }
+  if (e.faltan.length) { if (!q0) parcial = { origen: e.origen, destino: e.destino, hora: e.hora, valor: e.valor }; av.textContent = e.faltan.length === 2 ? "Escribe de dónde sale y a dónde va, por ejemplo «de Puebla a Veracruz»." : e.faltan[0] === "destino" ? `¿A dónde va desde ${ciudades[e.origen].n}?` : `¿De dónde sale hacia ${ciudades[e.destino].n}?`; return; }
+  if (e.origen === e.destino) { av.textContent = "El origen y el destino son la misma ciudad. Cambia uno de los dos."; return; }
+  if (dia) verDia(); parcial = null;
+  estado.q = { origen: e.origen, destino: e.destino, hora: e.hora ?? estado.q?.hora ?? estado.hora % 24, valor: e.valor ?? estado.q?.valor ?? 1e6 };
+  av.textContent = e.valor || estado.q.valor !== 1e6 ? "" : "Usamos una carga de un millón de pesos. Dinos otra cantidad para cambiarla.";
+  const vec = VECINOS.map(([x, n]) => [x.exec(texto)?.[1], n]).find((x) => x[0]); if (vec) estado.cerca = [titulo(vec[0]), vec[1]]; else if (![q0?.origen, q0?.destino].some((k) => k === estado.q.origen || k === estado.q.destino)) estado.cerca = null;
+  if (estado.modo !== "corregido") ponerModo("corregido"); ponerHora(estado.q.hora, { desde: "consulta" }); pintar();
+  if (innerWidth <= 900) scrollTo({ top: 0, behavior: quieto.matches ? "auto" : "smooth" });
+  if (hablado) decir(); else $("#r-ruta").focus({ preventScroll: true });
+}
+
+// ---------- voz ----------
+const Oido = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Oido) {
+  const b = $("#dictar"); b.hidden = false; let o = null;
+  b.onclick = () => {
+    if (o) { o.stop(); return; }
+    speechSynthesis?.cancel(); o = new Oido(); o.lang = "es-MX"; o.interimResults = true; let fin = "";
+    b.setAttribute("aria-pressed", "true"); $("#aviso").textContent = "Te escucho.";
+    o.onresult = (e) => { const t = [...e.results].map((r) => r[0].transcript).join(" "); $("#texto").value = t; if (e.results[e.results.length - 1].isFinal) fin = t; };
+    o.onerror = (e) => { $("#aviso").textContent = e.error === "not-allowed" ? "El navegador no dio permiso para usar el micrófono. Puedes escribir la ruta." : "No te escuché bien. Inténtalo otra vez o escribe la ruta."; };
+    o.onend = () => { o = null; b.setAttribute("aria-pressed", "false"); if (fin) preguntar(fin, { hablado: true }); };
+    o.start();
+  };
+}
+function decir() {
+  if (!("speechSynthesis" in window) || !estado.r) return; const t = `${$("#r-ruta").textContent}. ${$("#r-cifra").textContent}. ${[...$("#r-consejos").children].map((x) => x.firstChild.textContent).join(" ")}`;
+  const u = new SpeechSynthesisUtterance(t); u.lang = "es-MX"; speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+
+// ---------- escenas ----------
+function ponerModo(m) {
+  estado.modo = m; mapa?.modo(m); $$("[data-modo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modo === m)));
+  $("#modo-dice").textContent = m === "oficial" ? "Querétaro e Hidalgo se apagan. No es que ahí no roben, es que casi nadie lo anota como robo a transportista." : "Con los vehículos asegurados que se robaron, la misma autopista vuelve a encenderse. En 17 estados no hay cifra propia, así que ahí la luz es un promedio y puede quedarse corta.";
+}
+function irEscena(n) {
+  if (n === escena) return; escena = n; if (dia && n === "piso") verDia(); $("#reloj").classList.toggle("fuera", n === "piso"); mapa?.pausar(n === "piso");
+  if (n === "cero") { mapa?.ruta(null); verCorredor(); if (!cero) { cero = true; ponerModo("oficial"); } }
+  if (n === "inicio") { ponerModo("corregido"); if (estado.r) pintar(); else verPais(); }
+  marcarCiudades();
+}
+let cero = false;
+function mirarEscena() { const y = innerHeight * .55, p = $(".piso").getBoundingClientRect().top, c = $("#cero").getBoundingClientRect().top; irEscena(p < y * .6 ? "piso" : c < y ? "cero" : "inicio"); }
+
+// ---------- letreros ----------
+const FIJAS = ["Ciudad de México", "Monterrey", "Guadalajara", "Tijuana", "Mérida", "Veracruz", "Ciudad Juárez", "Culiacán"], CERO = ["Ciudad de México", "Querétaro", "San Luis Potosí", "Pachuca", "Toluca"];
+function marcarCiudades() {
+  const q = escena === "inicio" ? estado.q : null, ver = q ? [ciudades[q.origen].n, ciudades[q.destino].n] : escena === "cero" ? CERO : innerWidth < 600 ? FIJAS.slice(0, 5) : FIJAS;
+  $("#letreros").replaceChildren(); letreros = ciudades.filter((c) => ver.includes(c.n)).map((c) => { const e = document.createElement("span"); e.textContent = c.n; if (q) e.className = "punta"; $("#letreros").append(e); return { e, c }; }); colocar();
+}
+function colocar() {
+  if (!mapa) return; const cajas = [], s = $("#respuesta"), tope = !s.hidden && !chico() ? s.getBoundingClientRect().left - 6 : innerWidth - 8;
+  for (const { e, c } of letreros) {
+    const p = mapa.proyectar(c.p[0], c.p[1], 0), w = e.offsetWidth, h = e.offsetHeight; let x = p.x + 8, y = p.y - h - 6; if (x + w > tope) x = p.x - w - 8;
+    const choca = cajas.some((k) => x < k.x + k.w + 6 && x + w + 6 > k.x && y < k.y + k.h + 2 && y + h + 2 > k.y); if (choca && e.className) y = p.y + 10;
+    e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.style.opacity = p.visible && (!choca || e.className) ? 1 : 0; if (!choca) cajas.push({ x, y, w, h });
+  }
+}
+
+// ---------- aciertos ----------
+const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"], LARGO = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"], mm = (m) => +m.slice(5) - 1;
+function aciertos(d) {
+  $("#pronostico").innerHTML = d.pronostico.map((p) => `<div><span>${LARGO[mm(p.m)]} de ${p.m.slice(0, 4)}</span><b>${p.centro}</b><small>de ${p.bajo} a ${p.alto}</small></div>`).join("");
+  const H = d.historia, F = d.pronostico, n = H.length + F.length, ang = innerWidth < 700, W = ang ? 420 : 1200, A = ang ? 300 : 380, L = 44, B = 34, max = 900, x = (i) => L + 10 + (W - L - 24) * i / (n - 1), y = (v) => 14 + (A - B - 14) * (1 - v / max), t = ang ? 4 : 9;
+  const ejes = [0, 300, 600, 900].map((v) => `<line class="eje" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 5}" text-anchor="end">${v}</text>`).join(""), T = [...H, ...F];
+  const años = T.map((h, i) => (mm(h.m) === 0 || (!ang && mm(h.m) === 6)) && i < n - 1 ? `<text x="${x(i)}" y="${A - 8}" text-anchor="middle">${mm(h.m) === 0 ? h.m.slice(0, 4) : MES[6]}</text>` : "").join("");
+  $("#grafica").innerHTML = `<svg viewBox="0 0 ${W} ${A}" role="img" aria-label="Denuncias por mes y pronóstico del mes anterior, de enero de 2024 a enero de 2027">${ejes}${años}${F.map((p, i) => `<rect class="rango" x="${x(H.length + i) - t}" width="${2 * t}" y="${y(p.alto)}" height="${y(p.bajo) - y(p.alto)}" rx="3"/>`).join("")}<path class="real" d="${H.map((h, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(h.real).toFixed(1)}`).join("")}"/>${T.map((h, i) => `<line class="pron" x1="${x(i) - t + 2}" x2="${x(i) + t - 2}" y1="${y(h.pron ?? h.centro)}" y2="${y(h.pron ?? h.centro)}"/>`).join("")}<line class="cursor" y1="10" y2="${A - B}" visibility="hidden"/><rect x="${L}" y="0" width="${W - L}" height="${A - B}" fill="transparent"/></svg><div class="globo" hidden></div>`;
+  const g = $("#grafica"), s = g.querySelector("svg"), cur = g.querySelector(".cursor"), gl = g.querySelector(".globo");
+  s.onpointermove = (e) => { const R = s.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - R.left) / R.width * W - L - 10) / (W - L - 24) * (n - 1)))), h = T[i], px = x(i) / W * R.width; cur.setAttribute("x1", x(i)); cur.setAttribute("x2", x(i)); cur.setAttribute("visibility", "visible"); gl.hidden = false; gl.innerHTML = `<b>${LARGO[mm(h.m)]} de ${h.m.slice(0, 4)}</b>${h.real != null ? `Registradas ${h.real}<br>El modelo dijo ${h.pron}<br>${h.pron > h.real ? "Dijo de más" : "Dijo de menos"} por ${Math.abs(Math.round(100 * (h.pron / h.real - 1)))} %` : `Pronóstico ${h.centro}<br>De ${h.bajo} a ${h.alto}`}`; gl.style.left = Math.min(Math.max(0, px + 14), R.width - gl.offsetWidth) + "px"; if (px + 14 + gl.offsetWidth > R.width) gl.style.left = px - gl.offsetWidth - 14 + "px"; };
+  s.onpointerdown = s.onpointermove; s.onpointerleave = (e) => { if (e.pointerType !== "mouse") return; cur.setAttribute("visibility", "hidden"); gl.hidden = true; };
+  $("#tabla").innerHTML = `<table><thead><tr><th scope="col">Mes</th><th scope="col">Registradas</th><th scope="col">Modelo</th><th scope="col">Error</th></tr></thead><tbody>${[...H].reverse().map((h) => `<tr><td>${LARGO[mm(h.m)]} ${h.m.slice(0, 4)}</td><td>${h.real}</td><td>${h.pron}</td><td>${h.pron >= h.real ? "+" : "−"}${Math.abs(Math.round(100 * (h.pron / h.real - 1)))} %</td></tr>`).join("")}</tbody></table>`;
+}
+
+// ---------- arranque ----------
+$("#hora").oninput = (e) => { if (dia) verDia(); ponerHora(+e.target.value); };
+$("#hora").onchange = guardarEnlace; $("#dia").onclick = verDia; $("#cerrar").onclick = cerrar;
+function pedir(t) { if (rutas) return preguntar(t); if (fallo) return; pendiente = t; $("#aviso").textContent = "Cargando los datos. La respuesta sale en cuanto terminen."; }
+let fallo = false;
+$("#consulta").onsubmit = (e) => { e.preventDefault(); pedir($("#texto").value); };
+$("#ejemplos").onclick = (e) => { const b = e.target.closest("button"); if (b) { $("#texto").value = b.textContent; estado.q = parcial = null; pedir(b.textContent); } };
+$("#r-consejos").onclick = (e) => { const b = e.target.closest("[data-ir]"); if (b) { ponerHora(+b.dataset.ir, { desde: "boton" }); guardarEnlace(); $("#r-ruta").focus({ preventScroll: true }); } };
+$$("[data-modo]").forEach((b) => { b.onclick = () => ponerModo(b.dataset.modo); });
+$("#copiar").onclick = async (e) => { try { await navigator.clipboard.writeText("georisk.latam@gmail.com"); e.target.textContent = "Correo copiado"; } catch { e.target.textContent = "Selecciona el correo y cópialo"; } setTimeout(() => { e.target.textContent = "Copiar el correo"; }, 2500); };
+addEventListener("keydown", (e) => { if (e.key === "Escape" && estado.r && escena === "inicio") cerrar(); });
+addEventListener("scroll", mirarEscena, { passive: true }); let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (A) aciertos(A); marcarCiudades(); if (escena === "inicio") estado.r ? encuadre() : verPais(); else if (escena === "cero") verCorredor(); }, 180); });
+let A = null; ponerHora(22, { desde: "inicio" });
+traer("datos/aciertos.json").then((d) => { A = d; aciertos(d); }).catch(() => { $("#grafica").textContent = "No se pudo cargar la gráfica. Recarga la página."; });
+Promise.all([traer("datos/mapa.json"), traer("datos/rutas.json")]).then(([m, r]) => {
+  franja = m.franja; rutas = r; ciudades = r.ciudades; PAIS = m.contorno.reduce((x, y) => (y.length > x.length ? y : x)); mapa = crearMapa($("#mapa"), m, { alCuadro: colocar }); window.georisk = { mapa, estado, ponerHora };
+  if (!mapa) { $("#mapa").hidden = $("#letreros").hidden = true; $(".palanca").hidden = $("#modo-dice").hidden = true; } ponerModo("corregido"); ponerHora(22, { desde: "inicio" }); verPais(); marcarCiudades(); mirarEscena();
+  const q = new URLSearchParams(location.hash.slice(1)).get("q") ?? new URLSearchParams(location.search).get("q"); if (pendiente ?? q) { const t = (pendiente ?? q).slice(0, 200); $("#texto").value = t; preguntar(t); }
+}).catch((e) => { fallo = true; console.error(e); $("#aviso").textContent = "No se pudieron cargar los datos del mapa. Recarga la página o escríbenos a georisk.latam@gmail.com."; });
