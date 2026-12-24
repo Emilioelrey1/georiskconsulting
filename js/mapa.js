@@ -460,7 +460,7 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
   }
 
   function dibujar() {
-    V = vistaViva(); const cerca = Math.max(0.66, Math.pow((W / cam.ancho) * ESCALA_PAIS, 0.52)), k = kz(cam.ancho), lejos = limitar((cam.ancho - 9000) / 14000, 0, 1);
+    V = vistaViva(); const cerca = Math.max(0.66, Math.pow((W / cam.ancho) * ESCALA_PAIS, 0.52)), k = kz(cam.ancho), lejos = limitar((cam.ancho - 9000) / 14000, 0, 1), orbita = limitar(52000 / cam.ancho, 0.3, 1);
     const bajo = N3(RIESGO_BAJO), alto = N3(RIESGO_ALTO), via = [0.5, 0.52, 0.56], negro = [0.02, 0.025, 0.035], resto = mezcla(1, 0.35, foco);
     gl.viewport(0, 0, canvas.width, canvas.height);
 
@@ -471,11 +471,11 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
     gl.bindVertexArray(B.vacio); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     usar(P.cinta); u3("uBajo", bajo); u3("uAlto", alto); u1("uKz", k);
-    cinta(B.borde, { ancho: 0.5, color: [1, 1, 1], al: mezcla(0.26, 0.15, lejos) * resto });
-    cinta(B.costa, { ancho: 0.8, color: [1, 1, 1], al: mezcla(0.16, 0.34, lejos) });
+    cinta(B.borde, { ancho: 0.5, color: [1, 1, 1], al: mezcla(0.26, 0.15, lejos) * resto * orbita * orbita });
+    cinta(B.costa, { ancho: 0.8, color: [1, 1, 1], al: mezcla(0.16, 0.34, lejos) * orbita });
     // Luz que la cortina deja en el suelo
     cinta(B.cintas, { ancho: 2.5 * cerca, porTrafico: 9 * cerca, color: via, tinte: 1, halo: 0.13 * resto * subida });
-    cinta(B.cintas, { ancho: 0.32 * cerca, porTrafico: 1.35 * cerca, minimo: 0.5, color: via, al: mezcla(0.95, 0.5, foco) * mezcla(1, 0.8, lejos), tinte: 0.62 * resto, eje: 0.55, ejeCol: negro });
+    cinta(B.cintas, { ancho: 0.32 * cerca, porTrafico: 1.35 * cerca, minimo: 0.5, color: via, al: mezcla(0.95, 0.5, foco) * mezcla(1, 0.8, lejos) * orbita, tinte: 0.62 * resto, eje: 0.55, ejeCol: negro });
 
     const fuerza = (a, b, tope) => gl.uniform4f(uso.uFuerza, a, b, tope, 0.72);
     const preparar = (alza) => { usar(P.cort); u3("uBajo", bajo); u3("uAlto", alto); u1("uKz", k * subida); u1("uTope", 90); u1("uAlza", alza); u1("uCaida", 2.1); u1("uGrueso", limitar(1.1 + 0.9 * cerca, 1.6, 6) * dpr); u1("uRevela", 9); u1("uAclara", alza > 1 ? 0 : 0.34 * limitar(cam.ancho / 16000, 0.35, 1)); };
@@ -603,6 +603,8 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
     camara(c, { ms = 1600, margen = null } = {}) { intento = typeof c === "string" ? { tipo: "nombre", v: c, margen } : { tipo: "libre", v: { ...cam, ...c } }; volar(resolver(intento), ms); },
     encuadrar(puntos, margen, { ms = 1600, giro = null, cabeceo = null } = {}) { if (!puntos || puntos.length < 2) return; intento = { tipo: "puntos", v: puntos.slice(), margen, giro, cabeceo }; const c = resolver(intento); volar(c, ms); return c.ancho; },
     acercar, tacto(dedo, rueda) { canvas.style.touchAction = dedo ? "none" : "pan-y"; suelta = !!rueda; },
+    // El planeta completo, con México al frente. radio, x, y en px de pantalla
+    planeta({ radio, x, y, ms = 0 }) { const f = FOCO * Math.max(W, H), D = RT / Math.sin(Math.atan(radio / f)), c = { x: 2000, y: -9000, ancho: ((D - RT) * W) / f, giro: 0, cabeceo: 0, cx: x - W / 2, cy: y - H / 2 }; intento = { tipo: "libre", v: c }; volar(c, ms); },
     irA(x, y, ancho = 6500, margen = {}) { const c = dentro({ ...cam, x, y, ancho: Math.min(ancho, cam.ancho), cabeceo: 46, cx: ((margen.izquierda || 0) - (margen.derecha || 0)) / 2, cy: ((margen.arriba || 0) - (margen.abajo || 0)) / 2 }); intento = { tipo: "libre", v: c }; volar(c, 1500); },
     proyectar(x, y, z = 0) { const v = vistaViva(), p = pasa(v, x, y, z), ok = p[2] > v.d * 0.1; return { x: p[0], y: p[1], visible: ok && p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H }; },
     altura(id) { return (ries[+id] || 0) * factor * kz(cam.ancho) * subida; },

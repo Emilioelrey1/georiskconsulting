@@ -68,7 +68,7 @@ function pintar(mover = true) {
   const curva = curvaDe(q, r), medio = curva.reduce((x, y) => x + y, 0) / 24, veces = 1e6 / A.unoEn / medio; $("#respuesta").classList.toggle("alta", veces > 1.08);
   $("#r-rango").textContent = `${veces > 1.08 ? `Es ${veces.toFixed(1)} veces el promedio del día en esta ruta.` : veces < .92 ? `Es ${Math.round(100 * (1 - veces))} % menos que el promedio del día en esta ruta.` : "Está cerca del promedio del día en esta ruta."} Con otros supuestos, de 1 en ${redondo(A.unoEnBajo)} a 1 en ${redondo(A.unoEnAlto)}.`;
   $("#respuesta").hidden = false; peine(); decirHora(`1 de cada ${redondo(A.unoEn)} en esta ruta`); $("#inicio").classList.add("con-respuesta");
-  const tr = `${na} a ${nb}, salida ${hh(q.hora)}, carga de ${pesos(q.valor)} pesos`;
+  const tr = `${na} a ${nb}, salida ${hh(q.hora)}, carga de ${pesos(q.valor)} pesos`; $("#ruta-contacto").value = tr;
   $("#correo").href = `mailto:georisk.latam@gmail.com?subject=${encodeURIComponent("Prueba GeoRisk, " + na + " a " + nb)}&body=${encodeURIComponent("Hola. Me interesa esta ruta.\n\n" + tr + "\n\nEmpresa y número de unidades\n")}`;
   if (mover) {
     const g = (x) => x && (q.origen < q.destino ? x.geo : voltear(x.geo));
@@ -137,13 +137,14 @@ function ponerModo(m) {
   $("#modo-dice").textContent = m === "oficial" ? "Querétaro e Hidalgo casi se borran. Ahí también roban, pero los casos suelen quedar en la fiscalía federal." : "Con los vehículos asegurados que se robaron, la misma autopista vuelve a aparecer. En 17 estados no hay cifra propia, así que ahí la luz es un promedio y puede quedarse corta.";
 }
 function irEscena(n) {
-  if (n === escena) return; escena = n; if (dia && n === "piso") verDia(); $("#reloj").classList.toggle("fuera", n === "piso"); ["#mapa", ".velo", ".zoom"].forEach((x) => $(x).classList.toggle("fuera", n === "piso")); mapa?.pausar(n === "piso");
+  if (n === escena) return; escena = n; const f = n === "final"; if (dia && (f || n === "piso")) verDia(); $("#reloj").classList.toggle("fuera", f || n === "piso"); $("#mapa").classList.toggle("fuera", n === "piso"); [".velo", ".zoom"].forEach((x) => $(x).classList.toggle("fuera", f || n === "piso")); mapa?.pausar(n === "piso");
+  if (f) { mapa?.ruta(null); ponerModo("corregido"); mapa?.planeta(chico() ? { radio: innerWidth * .41, x: innerWidth * .56, y: 178 } : { radio: innerHeight * .46, x: innerWidth * .755, y: innerHeight * .47 }); mapa?.hora(15.4, { suave: false }); } else mapa?.hora(estado.hora, { suave: false });
   if (n === "cero") { mapa?.ruta(null); verCorredor(); if (!cero) { cero = true; ponerModo("oficial"); } }
   if (n === "inicio") { ponerModo("corregido"); if (estado.r) pintar(); else verPais(); }
   marcarCiudades();
 }
 let cero = false;
-function mirarEscena() { const y = innerHeight * .55, p = $(".piso").getBoundingClientRect().top, c = $("#cero").getBoundingClientRect().top; irEscena(p < y * .6 ? "piso" : c < y ? "cero" : "inicio");  $("#letreros").classList.toggle("fuera", escena === "piso" || (escena === "inicio" && scrollY > 70)); }
+function mirarEscena() { const y = innerHeight * .55, p = $(".piso").getBoundingClientRect().top, c = $("#cero").getBoundingClientRect().top; irEscena($("#contacto").getBoundingClientRect().top < innerHeight * 1.15 ? "final" : p < y * .6 ? "piso" : c < y ? "cero" : "inicio"); $("#letreros").classList.toggle("fuera", escena === "piso" || escena === "final" || (escena === "inicio" && scrollY > 70)); }
 
 // ---------- letreros y zoom ----------
 const FIJAS = ["Ciudad de México", "Monterrey", "Guadalajara", "Tijuana", "Mérida", "Veracruz", "Ciudad Juárez", "Culiacán"], CERO = ["Ciudad de México", "Querétaro", "San Luis Potosí", "Pachuca", "Toluca"];
@@ -261,12 +262,13 @@ $("#consulta").onsubmit = (e) => { e.preventDefault(); pedir($("#texto").value);
 $("#ejemplos").onclick = (e) => { const b = e.target.closest("button"); if (b) { $("#texto").value = b.textContent; estado.q = parcial = null; pedir(b.textContent); } };
 $("#r-consejos").onclick = (e) => { const b = e.target.closest("[data-ir]"); if (b) { ponerHora(+b.dataset.ir, { desde: "boton" }); guardarEnlace(); $("#r-ruta").focus({ preventScroll: true }); } };
 $$("[data-modo]").forEach((b) => { b.onclick = () => ponerModo(b.dataset.modo); });
+$("#f-contacto").onsubmit = (e) => { e.preventDefault(); const t = $("#ruta-contacto").value.trim(); if (!t) { $("#ruta-contacto").focus(); return; } location.href = `mailto:georisk.latam@gmail.com?subject=${encodeURIComponent("Prueba GeoRisk")}&body=${encodeURIComponent(`Hola. Me interesa esta ruta.\n\n${t}\n\nEmpresa y número de unidades\n`)}`; };
 $("#copiar").onclick = async (e) => { try { await navigator.clipboard.writeText("georisk.latam@gmail.com"); e.target.textContent = "Correo copiado"; } catch { e.target.textContent = "Selecciona el correo y cópialo"; } setTimeout(() => { e.target.textContent = "Copiar el correo"; }, 2500); };
 $$(".cabeza a[href^='#'], .varias a").forEach((a) => { a.onclick = (e) => { e.preventDefault(); const d = $(a.getAttribute("href")); d.scrollIntoView(); d.tabIndex = -1; d.focus({ preventScroll: true }); }; });
 let quietud = 0, dormido = false; const despierta = () => { clearTimeout(quietud); if (dormido && escena !== "piso") mapa?.pausar(false); dormido = false; quietud = setTimeout(() => { if (!dia && escena !== "piso") { dormido = true; mapa?.pausar(true); } }, 30000); }; // sin nadie enfrente, el mapa descansa
  ["pointermove", "pointerdown", "keydown", "scroll", "touchstart"].forEach((n) => addEventListener(n, despierta, { passive: true }));
 addEventListener("keydown", (e) => { if (e.key === "Escape" && estado.r && escena === "inicio") cerrar(); });
-addEventListener("scroll", mirarEscena, { passive: true }); let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (A) aciertos(A); if (rutas) muestra(); marcarCiudades(); if (escena === "inicio") estado.r ? encuadre() : verPais(); else if (escena === "cero") verCorredor(); }, 180); });
+addEventListener("scroll", mirarEscena, { passive: true }); let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (A) aciertos(A); if (rutas) muestra(); marcarCiudades(); if (escena === "inicio") estado.r ? encuadre() : verPais(); else if (escena === "cero") verCorredor(); else if (escena === "final") { escena = ""; mirarEscena(); } }, 180); });
 const ahora = new Date(), AHORA = Math.floor((ahora.getHours() + ahora.getMinutes() / 60) * 4) / 4;
 let A = null; ponerHora(AHORA, { desde: "inicio" });
 traer("datos/ruta57.json").then((d) => la57(d, { calzada: $("#calzada"), fiscalia: $("#c-f"), aseguradoras: $("#c-a"), estado: $("#c-e"), tabla: $("#tabla57") })).catch(() => { $("#tira").textContent = "No se pudo cargar la 57. Recarga la página."; });

@@ -32,4 +32,5 @@ El detalle fino por municipio y hora no va en este repositorio.
 - El riesgo por hora usa el tránsito de camiones del IMT de 2023 y cuatro reportes de Overhaul. Antes usaba una tabla de 1991 y dos reportes. La madrugada queda igual (1.44 veces el promedio) y la tarde sube de 0.55 a 0.65, así que mover la salida ahorra un poco menos de lo que decía la versión anterior.
 - Los ceros de Querétaro se explican, hasta donde alcanza el dato, por la fiscalía federal, que no publica por municipio.
 - El pronóstico mensual ahora toma en cuenta los días y los días hábiles de cada mes. El error medio de 35 meses baja de 8.2 % a 7.2 %. La mejora es probable y no está demostrada, porque su intervalo incluye el cero.
+- El cierre de la página muestra el planeta completo y arma el correo con la ruta.
 - El mapa dibuja toda la red del modelo, 86,773 kilómetros. Antes dejaba fuera los tramos urbanos y los de menos de 700 camiones al día, y por eso en Tijuana faltaban carreteras.

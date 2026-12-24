@@ -201,19 +201,20 @@
     <p>Quiero que quien mueve carga en México sepa cuánto arriesga en cada ruta y a cada hora, y que también vea en qué fallamos.</p>
   </div>
 </section>
-
-<section id="contacto" class="contacto" aria-labelledby="t-contacto">
-  <div class="caja">
-    <div class="puerta"><h2 id="t-contacto">¿Qué ruta te preocupa?</h2></div>
-    <div class="puerta">
-      <p>Dinos de dónde sale, a dónde va y a qué hora. Te respondemos con el cálculo de esa ruta y una propuesta de prueba.</p>
-      <p class="correo"><a id="correo" href="mailto:georisk.latam@gmail.com?subject=Prueba%20GeoRisk">georisk.latam@gmail.com</a></p>
-      <button type="button" id="copiar" class="hueco">Copiar el correo</button>
-    </div>
-  </div>
-</section>
-<footer><p>GeoRisk, México. Esta página no usa rastreadores. La cuenta se hace en tu navegador y tu consulta solo queda en el enlace, para que puedas compartirla. El dictado lo procesa el servicio de voz del navegador.</p><p>Imagen de la Tierra de NASA Earth Observatory (Blue Marble y luces nocturnas), con relieve de Natural Earth.</p></footer>
 </div>
+
+<section id="contacto" class="escena final" aria-labelledby="t-contacto">
+  <div class="mando">
+    <h2 id="t-contacto">¿Qué ruta te preocupa?</h2>
+    <p>Dinos de dónde sale, a dónde va y a qué hora. Te respondemos con el cálculo de esa ruta y una propuesta de prueba.</p>
+    <form id="f-contacto" autocomplete="off">
+      <label for="ruta-contacto">Tu ruta y cuántos viajes haces al mes</label>
+      <div class="campo"><input id="ruta-contacto" type="text" maxlength="200" enterkeyhint="send" placeholder="Querétaro a Nuevo Laredo, 60 viajes"><button type="submit" class="boton">Pedir una prueba</button></div>
+    </form>
+    <p class="correo">Se abre tu correo con el mensaje listo. También puedes escribir a <a id="correo" href="mailto:georisk.latam@gmail.com?subject=Prueba%20GeoRisk">georisk.latam@gmail.com</a> <button type="button" id="copiar">Copiar el correo</button></p>
+  </div>
+<footer><p>GeoRisk, México. Esta página no usa rastreadores. La cuenta se hace en tu navegador y tu consulta solo queda en el enlace, para que puedas compartirla. El dictado lo procesa el servicio de voz del navegador.</p><p>Imagen de la Tierra de NASA Earth Observatory (Blue Marble y luces nocturnas), con relieve de Natural Earth.</p></footer>
+</section>
 </main>
 
 <noscript><p class="sinjs">Esta página necesita JavaScript para calcular rutas. Escríbenos a georisk.latam@gmail.com y te mandamos el cálculo.</p></noscript>
