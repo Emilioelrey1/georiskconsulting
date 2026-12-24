@@ -44,7 +44,7 @@ body:has(.con-respuesta) .zoom { right: calc(var(--m) + min(420px, 100vw) + 20px
 body:has(.con-respuesta, .explora) .cabeza { background: linear-gradient(rgb(0 0 0 / .8) 30%, #0000); }
 
 main { position: relative; z-index: 1; pointer-events: none; }
-main .mando, main .respuesta, .piso, .reloj { pointer-events: auto; }
+main .respuesta, .piso, .reloj, .cero .mando, #inicio .mando :is(form, button, a) { pointer-events: auto; }
 .escena { min-height: 100vh; min-height: 100svh; padding: 84px var(--m) calc(var(--reloj) + 26px); display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
 .mando { width: min(500px, 100%); }
 h1 { line-height: 1; }
@@ -195,6 +195,7 @@ footer { background: #000; color: var(--tinta2); padding: 44px var(--m) 44px; fo
   body { font-size: 16.5px; }
   .velo { background: linear-gradient(transparent 34%, rgb(0 0 0 / .72) 52%, rgb(0 0 0 / .9)); }
   .cabeza nav a:not(.boton) { display: none; }
+  #inicio .mando { pointer-events: auto; } /* en el teléfono, desde el texto se baja la página y desde el mapa se mueve el mapa */
   .escena { flex-direction: column; align-items: stretch; justify-content: flex-end; padding-bottom: calc(var(--reloj) + 16px); gap: 16px; }
   .zoom, body:has(.con-respuesta) .zoom { right: 14px; top: 82px; } .zoom button { width: 44px; }
   #inicio { padding-top: 39svh; } #inicio.con-respuesta { padding-top: 38svh; } #inicio.con-respuesta .respuesta { order: -1; } #inicio.con-respuesta .gigante { display: none; }

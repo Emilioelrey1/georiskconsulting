@@ -85,7 +85,7 @@ const punto = (n) => ciudades.find((c) => c.n === n).p, chico = () => innerWidth
 const frase = (q) => `${ciudades[q.origen].n} a ${ciudades[q.destino].n}, ${hh(q.hora)}, ${q.valor >= 1e6 && q.valor % 1e5 === 0 ? corto(q.valor) : `${pesos(q.valor)} pesos`}`;
 function guardarEnlace() { if (!estado.q) return; const t = frase(estado.q); $("#texto").value = t; try { history.replaceState(null, "", `${location.pathname}#q=${encodeURIComponent(t)}`); } catch {} }
 function verPais() { // el país a la derecha, para que el texto quede sobre el Pacífico
-  if (!mapa) return; if (chico()) anchoPais = mapa.encuadrar(PAIS, { arriba: 76, derecha: 14, abajo: Math.max(innerHeight * .5, innerHeight - $("#inicio .mando").getBoundingClientRect().top - scrollY + 2), izquierda: 14 }); else anchoPais = mapa.encuadrar(PAIS, { arriba: 84, derecha: 34, abajo: 118, izquierda: Math.min(innerWidth * .29, 470) });
+  if (!mapa) return; if (chico()) anchoPais = mapa.encuadrar(PAIS, { arriba: 76, derecha: 14, abajo: Math.max(innerHeight * .5, innerHeight - $("#inicio .mando").getBoundingClientRect().top - scrollY + 2), izquierda: 14 }); else anchoPais = mapa.encuadrar(PAIS, { arriba: 84, derecha: 34, abajo: 118, izquierda: Math.min(innerWidth * .325, 640) });
 }
 function verCorredor() { const p = ["Ciudad de México", "Toluca", "Pachuca", "Querétaro", "San Luis Potosí"].flatMap(punto); mapa?.encuadrar(chico() ? p.slice(0, 2).concat(p.slice(6, 8)) : p, chico() ? { arriba: 50, derecha: 60, abajo: Math.min(innerHeight - 190, $("#cero .mando").offsetHeight + 150), izquierda: 60 } : { arriba: 130, derecha: 90, abajo: 190, izquierda: Math.min(innerWidth * .53, 820) }); }
 function cerrar() {
@@ -152,13 +152,13 @@ const veces = (e) => estados[e].corregido / nacional, cuantas = (v) => (v >= 1.9
 // Lo que dice una ciudad es lo de su estado, porque el dato por municipio no se publica en esta página
 function decirLugar(e) {
   const s = estados[e], n = e === 15 ? "el Estado de México" : e === 9 ? "la Ciudad de México" : s.n, v = veces(e);
-  if (!s.propio) return `En ${n} las aseguradoras no publican cifra propia. La luz de aquí es un promedio de 17 estados y puede quedarse corta.`;
+  if (!s.propio) return `En ${n} la fiscalía anotó ${s.den ? `${s.den} ${s.den === 1 ? "robo" : "robos"}` : "cero robos"} a transportista de 2023 a 2025. Las aseguradoras no publican su cifra, así que la luz de aquí es un promedio de 17 estados y puede quedarse corta.`;
   return `En ${n} roban ${v >= 1.95 ? `${v.toFixed(1)} veces lo que` : v > 1.05 ? `${Math.round(100 * (v - 1))} % más que` : v < .95 ? `${Math.round(100 * (1 - v))} % menos que` : "casi lo mismo que"} en el promedio del país, por camión que pasa.`;
 }
 function hacerLugares(l) {
   $("#letreros").replaceChildren(); letreros = l.map(([n, x, y, e, hab]) => {
     const b = document.createElement("button"), c = { n, x, y, e, hab }, s = estados[e]; b.type = "button"; b.tabIndex = -1;
-    b.innerHTML = `<b>${n}</b><i class="dato ${!s.propio ? "nada" : veces(e) > 1.5 ? "alta" : ""}">${s.propio ? cuantas(veces(e)) : "sin dato propio"}</i><i class="todo">${decirLugar(e)}</i>`;
+    b.innerHTML = `<b>${n}</b><i class="dato ${!s.propio ? "nada" : veces(e) > 1.5 ? "alta" : ""}">${s.propio ? cuantas(veces(e)) : `${s.den} ${s.den === 1 ? "denuncia" : "denuncias"} en el estado`}</i><i class="todo">${decirLugar(e)}</i>`;
     b.onclick = () => { const o = abierto === c ? null : c; abrir(o); if (o) mapa.irA(x, y, 6500, chico() ? { abajo: innerHeight * .42, arriba: 60 } : { abajo: 118, arriba: 60 }); }; $("#letreros").append(b); return { b, c, ve: false, punta: false, medida: {} };
   });
 }
@@ -168,7 +168,8 @@ let cercaVista = null, anchoVisto = 1e5, libre = false;
 function colocar(c) {
   if (!mapa || !letreros.length) return; if (c) { anchoVisto = c.camara.ancho; libre = c.libre; }
   const k = anchoVisto / anchoPais, inicio = escena === "inicio", cerca = inicio && !estado.r && libre && k < .8, q = inicio ? estado.q : null, caja = $("#letreros");
-  if (cerca !== cercaVista) { cercaVista = cerca; caja.classList.toggle("cerca", cerca); mapa.tacto(cerca); $("#inicio").classList.toggle("explora", cerca); if (!cerca && abierto && !c) abierto = null; }
+  if (cerca !== cercaVista) { cercaVista = cerca; caja.classList.toggle("cerca", cerca);  $("#inicio").classList.toggle("explora", cerca); if (!cerca && abierto && !c) abierto = null; }
+  mapa.tacto(inicio, cerca || (inicio && !!estado.r && libre));
   const puntas = q && estado.r ? [ciudades[q.origen], ciudades[q.destino]] : null, fijas = escena === "cero" ? CERO : innerWidth < 600 ? FIJAS.slice(0, 5) : FIJAS, minimo = 1700 * k * k, puestas = cerca ? estorbos() : [], s = $("#respuesta"), tope = !s.hidden && !chico() ? s.getBoundingClientRect().left - 6 : innerWidth - 8; let cuantos = 0;
   for (const l of abierto ? [letreros.find((l) => l.c === abierto), ...letreros.filter((l) => l.c !== abierto)] : letreros) {
     const { b, c: g } = l, punta = !!puntas?.some((x) => x.n === g.n && Math.hypot(x.p[0] - g.x, x.p[1] - g.y) < 300), quiere = puntas ? punta : cerca ? g === abierto || g.hab >= minimo : fijas.includes(g.n); let ve = false;
@@ -249,7 +250,7 @@ function muestra() { // sale de los mismos datos y la misma cuenta que la consul
   <p>Sale de la misma cuenta que esta página. La de tu empresa baja a municipio, a hora y a tus propias unidades.</p>`;
   $("#cual").onchange = (e) => { cualMuestra = +e.target.value; muestra(); $("#cual").focus(); };
 }
-function porEstado(E) { $("#tabla-estados").innerHTML = `<table><thead><tr><th scope="col">Estado</th><th scope="col">Robos por cada 100 millones de km de camión</th><th scope="col">Contra el promedio del país</th><th scope="col">Cifra propia de aseguradoras</th></tr></thead><tbody>${Object.values(E).sort((a, b) => b.propio - a.propio || b.corregido - a.corregido).map((s) => `<tr><td>${s.n}</td><td>${s.corregido.toFixed(1)}</td><td>${(s.corregido / nacional).toFixed(1)} veces</td><td>${s.propio ? "sí" : "no, es un promedio"}</td></tr>`).join("")}</tbody></table>`; }
+function porEstado(E) { $("#tabla-estados").innerHTML = `<table><thead><tr><th scope="col">Estado</th><th scope="col">Robos por cada 100 millones de km de camión</th><th scope="col">Contra el promedio del país</th><th scope="col">Denuncias de 2023 a 2025</th><th scope="col">Cifra propia de aseguradoras</th></tr></thead><tbody>${Object.values(E).sort((a, b) => b.propio - a.propio || b.corregido - a.corregido).map((s) => `<tr><td>${s.n}</td><td>${s.corregido.toFixed(1)}</td><td>${(s.corregido / nacional).toFixed(1)} veces</td><td>${s.den.toLocaleString("es-MX")}</td><td>${s.propio ? "sí" : "no, es un promedio"}</td></tr>`).join("")}</tbody></table>`; }
 
 // ---------- arranque ----------
 $("#hora").oninput = (e) => { if (dia) verDia(); ponerHora(+e.target.value); };
