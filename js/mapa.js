@@ -331,7 +331,7 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
   let modoActual = "corregido", tModo = 1; const riesDe = new Float32Array(33), riesA = new Float32Array(33), ries = new Float32Array(33);
   const llenar = (a, m) => { for (const k in datos.estados) a[+k] = datos.estados[k][m]; }; llenar(riesDe, modoActual); riesA.set(riesDe); ries.set(riesDe);
   let cam = { x: 0, y: -400, ancho: ANCHO_PAIS, giro: 0, cabeceo: 45 }, vuelo = null, intento = { tipo: "nombre", v: "pais", margen: null };
-  let inercia = [0, 0], arrastre = null, pinza = null; const dedos = new Map(), ancho1 = () => cam.ancho;
+  let inercia = [0, 0], arrastre = null, pinza = null; let guia = null; const dedos = new Map(), ancho1 = () => cam.ancho;
   let trazo = null, foco = 0, revela = 0, rutaAl = 0, firma = "";
   let factor = factorSuave(22, datos.franja), listo = 0, texturas = false;
 
@@ -363,7 +363,7 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
   const aire = (m, k) => ({ arriba: (m?.arriba || 0) + H * k, abajo: (m?.abajo || 0) + H * k, izquierda: (m?.izquierda || 0) + W * k, derecha: (m?.derecha || 0) + W * k });
   function resolver(i) {
     const vert = limitar((1.15 - W / H) / 0.55, 0, 1); // 0 en pantalla ancha, 1 en teléfono de pie
-    if (i.tipo === "libre") return { ...i.v };
+    if (i.tipo === "libre" || i.tipo === "guia") return { ...i.v };
     if (i.tipo === "puntos") {
       if (i.giro != null) return ajustar(i.v, i.margen, i.giro, i.cabeceo ?? 48, 34);
       return ajustar(i.v, i.margen, 0, i.cabeceo ?? mezcla(44, 36, vert), 34); // siempre con el norte arriba
@@ -374,8 +374,8 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
   }
   function volar(meta, ms) {
     if (arrastre) { arrastre = null; canvas.style.cursor = "grab"; } inercia = [0, 0];
-    if (quieto.matches || !(ms > 0)) { cam = meta; vuelo = null; sucio = true; despertar(); return; }
-    const de = { ...cam };
+    if (quieto.matches || !(ms > 0)) { cam = meta; vuelo = guia = null; sucio = true; despertar(); return; }
+    guia = null; const de = { ...cam };
     // Trayectoria de Van Wijk y Nuij: se aleja lo justo cuando el salto es largo
     const RHO = 1.1, dx = meta.x - de.x, dy = meta.y - de.y, w0 = de.ancho, w1 = meta.ancho, D = Math.hypot(dx, dy); let en, S;
     if (D < w0 * 0.02) { S = Math.abs(Math.log(w1 / w0)) / RHO; en = (u) => [u, w0 * Math.pow(w1 / w0, u)]; }
@@ -512,6 +512,10 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
     factor = factorSuave(horaVer, datos.franja); if (texturas && listo < 1) { listo = q ? 1 : Math.min(1, listo + dt / 1400); sigue = true; }
     if (tModo < 1) { tModo = q ? 1 : Math.min(1, tModo + dt / 1100); const u = suaveLargo(tModo); for (let i = 1; i < 33; i++) ries[i] = mezcla(riesDe[i], riesA[i], u); sigue = true; }
     if (subida < 1) { reloj += dt; subida = q ? 1 : cuerda(limitar((reloj - 150) / 1500, 0, 1)); sigue = true; }
+    if (guia) {
+      const u = q ? 1 : 1 - Math.exp(-s / guia.tau), g = guia.c, listo = Math.abs(Math.log(cam.ancho / g.ancho)) < 0.0008 && Math.hypot(cam.x - g.x, cam.y - g.y) < g.ancho * 0.0004 && Math.abs(cam.giro - g.giro) < 0.02 && Math.abs((cam.cy || 0) - (g.cy || 0)) < 0.3;
+      cam = listo || u === 1 ? { ...g } : { x: mezcla(cam.x, g.x, u), y: mezcla(cam.y, g.y, u), ancho: cam.ancho * Math.pow(g.ancho / cam.ancho, u), giro: mezcla(cam.giro, g.giro, u), cabeceo: mezcla(cam.cabeceo, g.cabeceo, u), cx: mezcla(cam.cx || 0, g.cx || 0, u), cy: mezcla(cam.cy || 0, g.cy || 0, u) }; if (listo || u === 1) guia = null; sigue = true;
+    }
     if (vuelo) {
       const f = vuelo; f.t = Math.min(1, f.t + dt / f.ms); const u = suaveLargo(f.t) * 0.55 + suave(f.t) * 0.45, [av, an] = f.en(u), D = Math.hypot(f.meta.x - f.de.x, f.meta.y - f.de.y) ? av : 1;
       cam = f.t >= 1 ? { ...f.meta } : { x: mezcla(f.de.x, f.meta.x, D), y: mezcla(f.de.y, f.meta.y, D), ancho: an, giro: f.de.giro + f.dg * u, cabeceo: mezcla(f.de.cabeceo, f.meta.cabeceo, u), cx: mezcla(f.de.cx || 0, f.meta.cx || 0, u), cy: mezcla(f.de.cy || 0, f.meta.cy || 0, u) }; if (f.t >= 1) vuelo = null; sigue = true;
@@ -553,18 +557,18 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
     const C = [(-v.fx * v.s * v.d) / RT, (-v.fy * v.s * v.d) / RT, (v.c * v.d) / RT], B = C[0] * d[0] + C[1] * d[1] + (C[2] + 1) * d[2], c = C[0] ** 2 + C[1] ** 2 + C[2] ** 2 + 2 * C[2], D = B * B - c; if (D < 0 || B > 0) return null;
     const t = c / (-B + Math.sqrt(D)), x = C[0] + d[0] * t, y = C[1] + d[1] * t, z = C[2] + 1 + d[2] * t; return [v.x + Math.atan2(x, v.cl * z - v.sl * y) / KX, (Math.asin(limitar(v.cl * y + v.sl * z, -1, 1)) / RAD - 24) * 1000];
   }
-  function mover(dx, dy) { cam = dentro({ ...cam, x: cam.x + dx, y: cam.y + dy }); vuelo = null; intento = { tipo: "libre", v: { ...cam } }; sucio = true; }
+  function mover(dx, dy) { cam = dentro({ ...cam, x: cam.x + dx, y: cam.y + dy }); vuelo = guia = null; intento = { tipo: "libre", v: { ...cam } }; sucio = true; }
   // Deja el punto p del suelo justo debajo del dedo
   function clavar(c, p, px, py) { for (let i = 0; i < 4; i++) { const q = suelo(vista({ ...c }), px, py); if (!q) break; c = { ...c, x: c.x + p[0] - q[0], y: c.y + p[1] - q[1] }; } return dentro(c); }
-  function acercar(k, px = W / 2, py = H / 2, ms = 420) {
-    const base = vuelo?.zoom ? vuelo.meta : cam, p = suelo(vista({ ...base }), px, py), ancho = limitar(base.ancho / k, CERCA, LEJOS); if (Math.abs(ancho - base.ancho) < 1) return;
-    const c = p ? clavar({ ...base, ancho }, p, px, py) : { ...base, ancho }; intento = { tipo: "libre", v: c }; volar(c, ms); if (vuelo) vuelo.zoom = true;
+  function acercar(k, px = W / 2, py = H / 2, tau = 0.13) {
+    const base = guia?.c ?? vuelo?.meta ?? cam, p = suelo(vista(base), px, py), ancho = limitar(base.ancho / k, CERCA, LEJOS); if (Math.abs(ancho - base.ancho) < 0.5) return ancho;
+    const c = p ? clavar({ ...base, ancho }, p, px, py) : { ...base, ancho }; intento = { tipo: "libre", v: c }; vuelo = null; inercia = [0, 0]; guia = { c, tau }; sucio = true; despertar(); return ancho;
   }
   const lugar = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const baja = (e) => {
     if (e.button > 0 && e.button !== 2) return; const [x, y] = lugar(e); dedos.set(e.pointerId, [x, y]); try { canvas.setPointerCapture(e.pointerId); } catch {} inercia = [0, 0];
     if (dedos.size === 2) { const [a, b] = [...dedos.values()], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; arrastre = null; pinza = { g: cam.giro, r: Math.atan2(b[1] - a[1], b[0] - a[0]), d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, ancho: cam.ancho, p: suelo(vistaViva(), ...m) }; return; }
-    if (dedos.size === 1) { arrastre = { id: e.pointerId, p: suelo(vistaViva(), x, y), t: e.timeStamp, gira: e.button === 2 || e.shiftKey, x, y }; vuelo = null; canvas.style.cursor = "grabbing"; } despertar();
+    if (dedos.size === 1) { guia = null; arrastre = { id: e.pointerId, p: suelo(vistaViva(), x, y), t: e.timeStamp, gira: e.button === 2 || e.shiftKey, x, y }; vuelo = null; canvas.style.cursor = "grabbing"; } despertar();
   };
   const mueve = (e) => {
     if (!dedos.has(e.pointerId)) return; const [x, y] = lugar(e); dedos.set(e.pointerId, [x, y]);
@@ -573,8 +577,7 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
     inercia = [mezcla(inercia[0], ((cam.x - de.x) * 1000) / dt, 0.4), mezcla(inercia[1], ((cam.y - de.y) * 1000) / dt, 0.4)]; despertar();
   };
   const sube = (e) => { if (!dedos.delete(e.pointerId)) return; if (pinza) { pinza = null; arrastre = null; } if (arrastre && e.pointerId === arrastre.id) { if (quieto.matches || e.timeStamp - arrastre.t > 90) inercia = [0, 0]; arrastre = null; } canvas.style.cursor = "grab"; despertar(); };
-  let suelta = false; // con el mapa ya acercado, la rueda sola lo maneja
-  const rueda = (e) => { if (!e.ctrlKey && !e.metaKey && !suelta) return; e.preventDefault(); const [x, y] = lugar(e); acercar(Math.exp(-limitar(e.deltaY * (e.deltaMode ? 24 : 1), -120, 120) * 0.009), x, y, 0); };
+  const rueda = (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const [x, y] = lugar(e); acercar(Math.exp(-limitar(e.deltaY * (e.deltaMode ? 24 : 1), -60, 60) * 0.012), x, y, 0.06); }; // pellizco en el panel táctil. La rueda sola la decide la página
   const doble = (e) => { const [x, y] = lugar(e); acercar(e.shiftKey ? 0.5 : 2, x, y); }, dosDedos = (e) => { if (e.touches.length > 1) e.preventDefault(); };
   canvas.style.touchAction = "pan-y"; canvas.style.cursor = "grab";
   const oyentes = [
@@ -589,7 +592,7 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
 
   montar(); medir(); cam = resolver(intento); mirador.observe(canvas); regla.observe(canvas); despertar();
 
-  return {
+  const api = {
     hora(h, { suave: s = true } = {}) { horaMeta = ((h % 24) + 24) % 24; if (!s) { horaVer = horaMeta; factor = factorSuave(horaVer, datos.franja); } sucio = true; despertar(); },
     modo(m) { if (m === modoActual || (m !== "corregido" && m !== "oficial")) return; modoActual = m; riesDe.set(ries); llenar(riesA, m); tModo = 0; sucio = true; despertar(); },
     ruta(r) {
@@ -600,9 +603,19 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
       for (let i = 0; i < cuantos; i++) f.push(0, n, (i + az() * 0.8) / cuantos, (i % 3 ? 1 : -1) * (0.9 + 0.2 * az()), 0.6);
       trazo = { mayor, menor: men ? trazar(men) : null, puntos, flota: new Float32Array(f), t: 0, saliendo: false, seña }; revela = 0; rutaAl = 0; if (!perdido) subirRuta(); sucio = true; despertar();
     },
+    // Retrato fijo de una ruta en otro lienzo, con el mismo dibujo. Devuelve dónde quedaron los puntos pedidos.
+    foto(destino, { geo, desvio = null, hora = 22, puntos = [], margen = { arriba: 46, derecha: 40, abajo: 26, izquierda: 40 } }) {
+      if (perdido) return puntos.map(() => [0, 0]); const g = [W, H, dpr, cam, horaVer, factor, subida, listo, canvas.width, canvas.height, foco, revela, rutaAl];
+      W = Math.max(1, destino.clientWidth); H = Math.max(1, destino.clientHeight); dpr = Math.min(2, devicePixelRatio || 1); canvas.width = destino.width = Math.round(W * dpr); canvas.height = destino.height = Math.round(H * dpr);
+      bajarRuta(); api.ruta({ geo, desvio }); foco = 0.5; revela = rutaAl = 1; trazo.t = 1; horaVer = hora; factor = factorSuave(hora, datos.franja); subida = listo = 1; cam = ajustar([...geo, ...(desvio ?? [])], margen, 0, 42, 20);
+      dibujar(); destino.getContext("2d").drawImage(canvas, 0, 0); const v = puntos.map((p) => pasa(vista(cam), p[0], p[1], 0)); bajarRuta();
+      [W, H, dpr, cam, horaVer, factor, subida, listo, canvas.width, canvas.height, foco, revela, rutaAl] = g; foco = revela = rutaAl = 0; sucio = true; return v;
+    },
     camara(c, { ms = 1600, margen = null } = {}) { intento = typeof c === "string" ? { tipo: "nombre", v: c, margen } : { tipo: "libre", v: { ...cam, ...c } }; volar(resolver(intento), ms); },
-    encuadrar(puntos, margen, { ms = 1600, giro = null, cabeceo = null } = {}) { if (!puntos || puntos.length < 2) return; intento = { tipo: "puntos", v: puntos.slice(), margen, giro, cabeceo }; const c = resolver(intento); volar(c, ms); return c.ancho; },
-    acercar, tacto(dedo, rueda) { canvas.style.touchAction = dedo ? "none" : "pan-y"; suelta = !!rueda; },
+    encuadrar(puntos, margen, { ms = 1600, giro = null, cabeceo = null } = {}) { if (!puntos || puntos.length < 2) return; intento = { tipo: "puntos", v: puntos.slice(), margen, giro, cabeceo }; const c = resolver(intento); volar(c, ms); return c; },
+    acercar, meta: () => guia?.c ?? vuelo?.meta ?? cam, tacto(dedo) { canvas.style.touchAction = dedo ? "none" : "pan-y"; },
+    // La cámara va a donde diga la página, por ejemplo al ritmo de la barra de desplazamiento
+    guiar(c, tau = 0.09) { vuelo = null; inercia = [0, 0]; intento = { tipo: "guia", v: c }; guia = { c, tau }; sucio = true; despertar(); },
     // El planeta completo, con México al frente. radio, x, y en px de pantalla
     planeta({ radio, x, y, ms = 0 }) { const f = FOCO * Math.max(W, H), D = RT / Math.sin(Math.atan(radio / f)), c = { x: 2000, y: -9000, ancho: ((D - RT) * W) / f, giro: 0, cabeceo: 0, cx: x - W / 2, cy: y - H / 2 }; intento = { tipo: "libre", v: c }; volar(c, ms); },
     irA(x, y, ancho = 6500, margen = {}) { const c = dentro({ ...cam, x, y, ancho: Math.min(ancho, cam.ancho), cabeceo: 46, cx: ((margen.izquierda || 0) - (margen.derecha || 0)) / 2, cy: ((margen.arriba || 0) - (margen.abajo || 0)) / 2 }); intento = { tipo: "libre", v: c }; volar(c, 1500); },
@@ -612,4 +625,5 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
     cuadro(ms = 16) { avanzar(ms); if (!perdido) { dibujar(); avisar(); } },
     destruir() { vivo = false; dormir(); mirador.disconnect(); regla.disconnect(); for (const [o, n, f] of oyentes) o.removeEventListener(n, f); if (!perdido) { bajarRuta(); for (const k in B) if (B[k].vbo) soltar(B[k]); gl.deleteVertexArray(B.vacio); gl.deleteTexture(T.red); T.suelo.forEach((t) => gl.deleteTexture(t)); for (const k in P) gl.deleteProgram(P[k].p); } },
   };
+  return api;
 }

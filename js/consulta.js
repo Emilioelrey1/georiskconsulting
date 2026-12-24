@@ -461,3 +461,14 @@ export function redondo(n) {
   const uno = Math.abs(n).toExponential()[0] === "1";
   return new Intl.NumberFormat("es-MX", { maximumSignificantDigits: uno ? 3 : 2 }).format(n);
 }
+
+// ---------- descansos ----------
+// NOM-087-SCT-2-2017, numerales 4.1 y 4.6. Media hora tras cada 5 horas seguidas al volante y 8 horas seguidas al juntar 14.
+// Recibe las horas de manejo y regresa en qué hora de manejo toca cada pausa y cuánto dura.
+export function pausas(horas) {
+  const s = []; let t = 0, junta = 0;
+  for (;;) {
+    const sigue = Math.min(5, 14 - junta); if (t + sigue >= horas - 1e-9) return s;
+    t += sigue; junta += sigue; const larga = junta >= 14; s.push({ en: t, dura: larga ? 8 : .5 }); if (larga) junta = 0;
+  }
+}

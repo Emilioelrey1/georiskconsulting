@@ -5,7 +5,7 @@ const CAMION = `<div class="marcha"><div class="haz"></div><img src="img/camion.
 
 export function la57(d, { calzada, fiscalia, aseguradoras, estado, tabla }) {
   const T = d.tramos.map((t) => ({ ...t, sf: suma(t.f), sa: t.a ? suma(t.a) : null }));
-  let ancho = 0, tramos = [], camion = 0, marcha = null, haz = null;
+  let ancho = 0, largo = 0, tramos = [], camion = 0, marcha = null, haz = null;
   tabla.innerHTML = `<table><thead><tr><th scope="col">Municipio</th><th scope="col">Km de autopista</th><th scope="col">Robos en la fiscalía estatal</th><th scope="col">Vehículos asegurados robados</th></tr></thead><tbody>${T.map((t) => `<tr><td>${t.n}, ${t.e}</td><td>${t.km}</td><td>${n(t.sf)}</td><td>${t.sa === null ? "fuera de los 15" : n(t.sa) + ["", " *", " **"][t.dn || 0]}</td></tr>`).join("")}</tbody></table><p>AMIS publica solo los 15 municipios con más robos de cada corte. * De diciembre de 2022 a noviembre de 2025. ** De agosto de 2022 a julio de 2025.</p>`;
 
   function armar() {
@@ -21,15 +21,15 @@ export function la57(d, { calzada, fiscalia, aseguradoras, estado, tabla }) {
       html += `<div class="mun" style="top:${y}px;height:${h}px">${svg("lejos")}${svg("pasado")}<p class="i"><b>${t.n}</b> <span>${n(t.sf)}</span></p><p class="d">${t.sa === null ? "Fuera de los 15 de AMIS" : `<b>${n(t.sa)}</b>`}</p></div>`;
       tramos.push({ y, h, e: t.e, f: t.sf, a: t.sa }); y += h;
     }
-    const q = tramos[10], fin = tramos[13];
-    calzada.style.height = y + "px"; calzada.style.setProperty("--via", via + "px"); calzada.style.setProperty("--ancho", (chico ? via : 292) + "px");
+    const q = tramos[10], fin = tramos[13], cola = chico ? 250 : 380; largo = y; calzada.style.setProperty("--cola", cola + "px"); // la carretera sigue un tramo más y se pierde en lo oscuro, así el tráiler frena antes del texto
+    calzada.style.height = y + cola + "px"; calzada.style.setProperty("--via", via + "px"); calzada.style.setProperty("--ancho", (chico ? via : 292) + "px");
     calzada.innerHTML = `<div class="asfalto"></div>${html}<div class="vacio" style="top:${q.y + cabeza + 40}px;height:${fin.y - q.y - 80}px"><p>La página cargó bien. La fiscalía de Querétaro no anotó un solo robo a transportista en estos tres años. Todo indica que los lleva la federal.</p></div><div class="camion">${CAMION}</div>`;
     calzada.querySelectorAll(".pasado").forEach((e, i) => { tramos[i].s = e; }); marcha = calzada.querySelector(".marcha"); haz = calzada.querySelector(".haz"); camion = -1; mover();
   }
   // Cada estado abre su propia cuenta, así Querétaro cierra con la suya. Solo suman los municipios que tienen las dos cifras.
   function mover() {
     if (!tramos.length) return; const r = calzada.getBoundingClientRect(); if (r.bottom < -300 || r.top > innerHeight + 300) return;
-    const y = Math.round(Math.max(0, Math.min(r.height, innerHeight * 0.62 - r.top))); if (y === camion) return; camion = y; haz.style.setProperty("--corre", `${-(marcha.offsetTop + haz.offsetTop)}px`); // el asfalto alumbrado es el mismo que pisa
+    const y = Math.round(Math.max(0, Math.min(largo, innerHeight * 0.62 - r.top))); if (y === camion) return; camion = y; haz.style.setProperty("--corre", `${-(marcha.offsetTop + haz.offsetTop)}px`); // el asfalto alumbrado es el mismo que pisa
    
     let i = 0; tramos.forEach((t, k) => { if (y >= t.y) i = k; }); const aqui = tramos[i].e; let j = i; while (j > 0 && tramos[j - 1].e === aqui) j--;
     let f = 0, a = 0, hay = false;
@@ -41,4 +41,5 @@ export function la57(d, { calzada, fiscalia, aseguradoras, estado, tabla }) {
   }
   armar(); let pide = 0; const al = () => { if (!pide) pide = requestAnimationFrame(() => { pide = 0; mover(); }); };
   addEventListener("scroll", al, { passive: true }); new ResizeObserver(armar).observe(calzada);
+  return { avance: () => (largo ? Math.max(0, Math.min(1, (innerHeight * 0.62 - calzada.getBoundingClientRect().top) / largo)) : 0) };
 }

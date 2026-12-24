@@ -1,6 +1,6 @@
 import { factorHora, factorSuave, turno } from "./luz.js";
 import { crearMapa } from "./mapa.js";
-import { entender, responder, redondo } from "./consulta.js";
+import { entender, pausas, responder, redondo } from "./consulta.js";
 import { la57 } from "./la57.js";
 import { leer, ordenar } from "./lista.js";
 
@@ -33,7 +33,7 @@ function peine() {
   }
   const x = Math.min(95, (estado.hora % 24) * 4), i = Math.floor(x), y = peine.v[i] + (peine.v[i + 1] - peine.v[i]) * (x - i); $("#peine .aqui").setAttribute("d", `M${(x * 960 / 95).toFixed(1)} 50V${Y(y)}`);
 }
-const curvaDe = (q, r) => { const R = rutas.rutas[`${Math.min(q.origen, q.destino)}-${Math.max(q.origen, q.destino)}`], x = r.conviene === "desvio" ? R.b : R.a; return q.origen < q.destino ? x.p : x.q ?? x.p; };
+const curvaDe = (q, r) => { const R = rutas.rutas[`${Math.min(q.origen, q.destino)}-${Math.max(q.origen, q.destino)}`], x = (r.conviene === "desvio" && R.b) || R.a; return q.origen < q.destino ? x.p : x.q ?? x.p; };
 let dia = 0;
 function verDia() {
   const b = $("#dia"); if (dia) { cancelAnimationFrame(dia); dia = 0; b.textContent = "Ver un día completo"; $("#hora").step = "0.25"; ponerHora((Math.round(estado.hora * 4) / 4) % 24, { desde: "boton" }); guardarEnlace(); return; }
@@ -43,6 +43,15 @@ function verDia() {
 }
 
 // ---------- respuesta ----------
+// La norma pide parar, y dónde toca parar también es riesgo
+function decirDescansos(D, q, A, llega) {
+  const cortas = D.filter((x) => x.dura < 1).length, largas = D.length - cortas, num = ["", "la", "las dos", "las tres", "las cuatro", "las cinco", "las seis", "las siete", "las ocho"], junta = [cortas && `${num[cortas] ?? `las ${cortas}`} ${cortas > 1 ? "pausas" : "pausa"} de 30 minutos`, largas && `${largas > 1 ? `${num[largas].replace("las", "los")} descansos` : "el descanso"} de 8 horas`].filter(Boolean).join(" y ");
+  const lugar = (x) => { const p = enVia(A.geo, x.en / A.horas); let m = null, d = 330; for (const l of letreros) { const k = Math.hypot(l.c.x - p[0], l.c.y - p[1]); if (k < d) { d = k; m = l.c; } } return m; };
+  let corre = 0; const paradas = D.map((x) => { const h = q.hora + x.en + corre; corre += x.dura; return { ...x, h, c: lugar(x) }; }), pone = (x) => `hacia las ${hh(Math.round(x.h) % 24)}${x.c ? `, cerca de ${x.c.n}` : ""}`, larga = paradas.find((x) => x.dura > 1), una = paradas[0];
+  const mala = [una, larga].find((x) => x?.c && estados[x.c.e]?.propio && veces(x.c.e) >= 1.5);
+  return `Con ${junta} que pide la norma llega a las ${llega}. ${D.length > 1 ? "La primera pausa" : "La pausa"} toca ${pone(una)}${larga ? `, y ${largas > 1 ? "el primer descanso largo" : "el descanso largo"} ${pone(larga)}` : ""}.${mala ? ` En ${estados[mala.c.e].n} roban ${veces(mala.c.e).toFixed(1)} veces lo que en el promedio, así que conviene parar en un lugar vigilado.` : ""}`;
+}
+let cuentaAbierta = false;
 function pintar(mover = true) {
   const { q } = estado, r = responder(q, rutas); estado.r = r; if (!r) return;
   const A = r.conviene === "desvio" ? r.desvio : r.principal, na = ciudades[q.origen].n, nb = ciudades[q.destino].n, li = [];
@@ -50,21 +59,24 @@ function pintar(mover = true) {
   $("#r-cifra").innerHTML = `<span>1 de cada</span> <b>${redondo(A.unoEn)}</b> <small>viajes termina en robo ${r.conviene === "desvio" ? "por el desvío, " : ""}si sale a las ${hh(q.hora)}</small>`;
   if (A.horas < 12 && Math.abs(r.mejorHora - q.hora) >= 1 && r.unoEnMejor > 1.15 * A.unoEn) li.push(`Salir a las ${hh(r.mejorHora)} lo baja a 1 de cada ${redondo(r.unoEnMejor)}${r.ahorroHora >= 50 ? ` y quita ${pesos(redondoN(r.ahorroHora))} pesos de pérdida esperada por viaje` : ""}. <button type="button" data-ir="${r.mejorHora}">Probar esa hora</button>`);
   else if (A.horas < 12) li.push("Ya estás en una de las mejores horas para salir.");
-  else li.push("El viaje pasa de 12 horas y el cálculo no incluye descansos, así que no proponemos hora de salida.");
+  else li.push("La probabilidad supone que maneja de corrido. En un viaje de más de 12 horas eso ya no pasa, así que no proponemos hora de salida.");
+  const D = pausas(A.horas), llega = q.hora + A.horas + D.reduce((s, x) => s + x.dura, 0), cuando = (h) => `${hh(h % 24)}${h >= 48 ? ` y pasan ${Math.floor(h / 24)} noches` : h >= 24 ? " del día siguiente" : ""}`;
+  if (D.length) li.push(decirDescansos(D, q, A, cuando(llega)));
   const R0 = rutas.rutas[`${Math.min(q.origen, q.destino)}-${Math.max(q.origen, q.destino)}`], via = R0.b?.via && (q.origen < q.destino ? R0.b.via : [...R0.b.via].reverse()), por = via ? `por ${via.length > 1 ? `${via.slice(0, -1).join(", ")} y ${via[via.length - 1]}` : via[0]}` : "por el desvío";
-  const caseta = r.ahorroCasetas > 100 ? ` Además ahorraría cerca de ${redondo(r.ahorroCasetas)} pesos en casetas, según tarifas en parte estimadas.` : "";
+  const caseta = r.ahorroCasetas > 100 ? ` Además ahorraría cerca de ${redondo(r.ahorroCasetas)} pesos en casetas porque va más por la libre, según tarifas en parte estimadas.` : "";
   if (r.conviene === "desvio") li.push(`Este cálculo va ${por}. Baja el riesgo ${Math.round(100 * r.bajaRiesgo)} % y tarda ${tarda(r.desvio.horas - r.principal.horas)} que la ruta principal, que va en 1 de ${redondo(r.principal.unoEn)}.${caseta}`);
   else if (r.desvio && r.valorDeCorte) li.push(`Hay un desvío ${por} con ${Math.round(100 * r.bajaRiesgo)} % menos riesgo. Solo por el robo que evita, se paga con cargas de más de ${corto(Math.ceil(r.valorDeCorte / 1e5) * 1e5)}.${caseta}${r.desvio.operacion < r.principal.operacion ? " Contando esas casetas ya sale más barato que la ruta principal." : ""}`);
   else li.push("No hay un desvío que valga la pena. Tendría que bajar el riesgo 20 % sin alargar mucho el viaje.");
   $("#r-consejos").innerHTML = li.map((x) => `<li>${x}</li>`).join("");
-  $("#r-cuenta").innerHTML = [["Distancia y tiempo", `${pesos(A.km)} km, ${A.horas.toFixed(1)} h`], ["Llegada, sin paradas", `${hh((q.hora + A.horas) % 24)}${q.hora + A.horas >= 24 ? `, +${Math.floor((q.hora + A.horas) / 24)} d` : ""}`], ["Diésel", pesos(A.diesel)], [A.casetaEstimada > .1 ? "Casetas, parte estimada" : "Casetas", pesos(A.casetas)], ["Tiempo de la unidad", pesos(A.tiempo)], ["Pérdida esperada por robo", pesos(A.perdida)], ["Total por viaje, en pesos", pesos(A.operacion + A.perdida), "suma"], ["Solo de robo al año, con 100 viajes al mes", pesos(Math.round(A.perdida * 12) * 100)]].map(([a, b, c]) => `<dt${c ? ' class="suma"' : ""}>${a}</dt><dd${c ? ' class="suma"' : ""}>${b}</dd>`).join("");
+  $("#r-cuenta").innerHTML = [["Distancia y tiempo", `${pesos(A.km)} km, ${A.horas.toFixed(1)} h`], [D.length ? "Llegada con descansos" : "Llegada", `${hh(llega % 24)}${llega >= 24 ? `, +${Math.floor(llega / 24)} d` : ""}`], ["Diésel", pesos(A.diesel)], [A.casetas < A.km ? "Casetas, va casi todo por la libre" : A.casetaEstimada > .1 ? "Casetas, parte estimada" : "Casetas", pesos(A.casetas)], ["Tiempo de la unidad", pesos(A.tiempo)], ["Pérdida esperada por robo", pesos(A.perdida)], ["Total por viaje, en pesos", pesos(A.operacion + A.perdida), "suma"], ["Solo de robo al año, con 100 viajes al mes", pesos(Math.round(A.perdida * 12) * 100)]].map(([a, b, c]) => `<dt${c ? ' class="suma"' : ""}>${a}</dt><dd${c ? ' class="suma"' : ""}>${b}</dd>`).join("");
   $("#r-nota").textContent = `${estado.cerca ? `Usamos ${estado.cerca[1]} porque queda junto a ${estado.cerca[0]}. ` : ""}Es una estimación con datos públicos, todavía sin probar contra viajes reales.${A.mal >= .4 ? ` El ${Math.round(100 * A.mal)} % de este riesgo viene de zonas mal registradas por la fiscalía.` : ""}${A.sinDato >= .2 ? ` El ${Math.round(100 * A.sinDato)} % del camino cruza estados sin cifra propia de las aseguradoras, así que el riesgo real puede ser mayor.` : ""}`;
   const liga = location.host.includes("claude") ? "" : `\n${location.origin}${location.pathname}#q=${encodeURIComponent(frase(q))}`;
   const baja = A.horas < 12 && Math.abs(r.mejorHora - q.hora) >= 1 && r.unoEnMejor > 1.15 * A.unoEn, malo = A.sinDato >= .2 ? " Parte del camino cruza estados sin cifra propia de las aseguradoras, así que el riesgo puede ser mayor." : "";
-  const recado = [`*${na} a ${nb}*, sale ${hh(q.hora)}, carga de ${pesos(q.valor)} pesos`, r.conviene === "desvio" ? `1 de cada ${redondo(A.unoEn)} viajes termina en robo si va ${por}. Por la ruta principal es 1 de cada ${redondo(r.principal.unoEn)}` : `1 de cada ${redondo(A.unoEn)} viajes termina en robo`, baja && `Si sale a las ${hh(r.mejorHora)} baja a 1 de cada ${redondo(r.unoEnMejor)}`, `El viaje cuesta ${pesos(A.operacion + A.perdida)} pesos contando la pérdida esperada por robo`, `Estimación de GeoRisk con datos públicos, sin probar todavía contra viajes reales.${malo}`].filter(Boolean).join("\n");
+  const recado = [`*${na} a ${nb}*, sale ${hh(q.hora)}, carga de ${pesos(q.valor)} pesos`, r.conviene === "desvio" ? `1 de cada ${redondo(A.unoEn)} viajes termina en robo si va ${por}. Por la ruta principal es 1 de cada ${redondo(r.principal.unoEn)}` : `1 de cada ${redondo(A.unoEn)} viajes termina en robo`, baja && `Si sale a las ${hh(r.mejorHora)} baja a 1 de cada ${redondo(r.unoEnMejor)}`, `De robo esperado son ${pesos(A.perdida)} pesos por viaje`, `Estimación de GeoRisk con datos públicos, sin probar todavía contra viajes reales.${malo}`].filter(Boolean).join("\n");
   $("#whats").href = `https://wa.me/?text=${encodeURIComponent(recado + liga)}`;
-  $("#r-total").innerHTML = `El viaje cuesta <b>${pesos(A.operacion + A.perdida)} pesos</b>, y ${pesos(A.perdida)} son de robo esperado. <button type="button" id="ver-cuenta">Ver la cuenta</button>`;
-  $("#ver-cuenta").onclick = () => $("#boleto").scrollIntoView({ block: "start", behavior: quieto.matches ? "auto" : "smooth" });
+  $("#r-total").innerHTML = `De robo esperado son <b>${pesos(A.perdida)} pesos</b> por viaje. <button type="button" id="ver-cuenta" aria-controls="boleto"></button>`;
+  const cuenta = (o) => { cuentaAbierta = o; $("#boleto").hidden = !o; $("#ver-cuenta").textContent = o ? "Ocultar la cuenta" : "Ver la cuenta"; $("#ver-cuenta").setAttribute("aria-expanded", String(o)); }; cuenta(cuentaAbierta);
+  $("#ver-cuenta").onclick = () => { cuenta(!cuentaAbierta); if (cuentaAbierta) $("#boleto").scrollIntoView({ block: "nearest", behavior: quieto.matches ? "auto" : "smooth" }); };
   const curva = curvaDe(q, r), medio = curva.reduce((x, y) => x + y, 0) / 24, veces = 1e6 / A.unoEn / medio; $("#respuesta").classList.toggle("alta", veces > 1.08);
   $("#r-rango").textContent = `${veces > 1.08 ? `Es ${veces.toFixed(1)} veces el promedio del día en esta ruta.` : veces < .92 ? `Es ${Math.round(100 * (1 - veces))} % menos que el promedio del día en esta ruta.` : "Está cerca del promedio del día en esta ruta."} Con otros supuestos, de 1 en ${redondo(A.unoEnBajo)} a 1 en ${redondo(A.unoEnAlto)}.`;
   $("#respuesta").hidden = false; peine(); decirHora(`1 de cada ${redondo(A.unoEn)} en esta ruta`); $("#inicio").classList.add("con-respuesta");
@@ -79,15 +91,15 @@ function pintar(mover = true) {
 const voltear = (g) => { const o = []; for (let i = g.length - 2; i >= 0; i -= 2) o.push(g[i], g[i + 1]); return o; };
 function encuadre() {
   if (!estado.r || !mapa) return; const a = innerWidth <= 900, caja = $("#respuesta").getBoundingClientRect(), izq = $("#inicio .mando").getBoundingClientRect();
-  mapa.encuadrar([...estado.r.principal.geo, ...(estado.r.desvio?.geo ?? [])], a ? { arriba: 84, derecha: 40, abajo: innerHeight * .64, izquierda: 40 } : { arriba: 110, derecha: Math.max(40, innerWidth - caja.left + 70), abajo: Math.min(innerHeight - izq.top + 34, innerHeight - 370), izquierda: 90 });
+  base = mapa.encuadrar([...estado.r.principal.geo, ...(estado.r.desvio?.geo ?? [])], a ? { arriba: 84, derecha: 40, abajo: innerHeight * .64, izquierda: 40 } : { arriba: 110, derecha: Math.max(40, innerWidth - caja.left + 70), abajo: Math.min(innerHeight - izq.top + 34, innerHeight - 370), izquierda: 90 }).ancho;
 }
 const punto = (n) => ciudades.find((c) => c.n === n).p, chico = () => innerWidth <= 900;
 const frase = (q) => `${ciudades[q.origen].n} a ${ciudades[q.destino].n}, ${hh(q.hora)}, ${q.valor >= 1e6 && q.valor % 1e5 === 0 ? corto(q.valor) : `${pesos(q.valor)} pesos`}`;
 function guardarEnlace() { if (!estado.q) return; const t = frase(estado.q); $("#texto").value = t; try { history.replaceState(null, "", `${location.pathname}#q=${encodeURIComponent(t)}`); } catch {} }
 function verPais() { // el país a la derecha, para que el texto quede sobre el Pacífico
-  if (!mapa) return; if (chico()) anchoPais = mapa.encuadrar(PAIS, { arriba: 76, derecha: 14, abajo: Math.max(innerHeight * .5, innerHeight - $("#inicio .mando").getBoundingClientRect().top - scrollY + 2), izquierda: 14 }); else anchoPais = mapa.encuadrar(PAIS, { arriba: 84, derecha: 34, abajo: 118, izquierda: Math.min(innerWidth * .325, 640) });
+  if (!mapa) return; if (chico()) anchoPais = base = mapa.encuadrar(PAIS, { arriba: 76, derecha: 14, abajo: Math.max(innerHeight * .5, innerHeight - $("#inicio .mando").getBoundingClientRect().top - scrollY + 2), izquierda: 14 }).ancho; else anchoPais = base = mapa.encuadrar(PAIS, { arriba: 84, derecha: 34, abajo: 118, izquierda: Math.min(innerWidth * .325, 640) }).ancho;
 }
-function verCorredor() { const p = ["Ciudad de México", "Toluca", "Pachuca", "Querétaro", "San Luis Potosí"].flatMap(punto); mapa?.encuadrar(chico() ? p.slice(0, 2).concat(p.slice(6, 8)) : p, chico() ? { arriba: 50, derecha: 60, abajo: Math.min(innerHeight - 190, $("#cero .mando").offsetHeight + 150), izquierda: 60 } : { arriba: 130, derecha: 90, abajo: 190, izquierda: Math.min(innerWidth * .53, 820) }); }
+function verCorredor() { const p = ["Ciudad de México", "Toluca", "Pachuca", "Querétaro", "San Luis Potosí"].flatMap(punto); if (mapa) corredor = mapa.encuadrar(chico() ? p.slice(0, 2).concat(p.slice(6, 8)) : p, chico() ? { arriba: 50, derecha: 60, abajo: Math.min(innerHeight - 190, $("#cero .mando").offsetHeight + 150), izquierda: 60 } : { arriba: 130, derecha: 90, abajo: 190, izquierda: Math.min(innerWidth * .53, 820) }); }
 function cerrar() {
   estado.q = estado.r = null; $("#respuesta").hidden = true; ponerHora(estado.hora, { desde: "cerrar" }); $("#inicio").classList.remove("con-respuesta"); mapa?.ruta(null); verPais(); marcarCiudades(); $("#aviso").textContent = "";
   $("#correo").href = "mailto:georisk.latam@gmail.com?subject=Prueba%20GeoRisk"; try { history.replaceState(null, "", location.pathname); } catch {} $("#texto").focus({ preventScroll: true });
@@ -137,29 +149,47 @@ function ponerModo(m) {
   $("#modo-dice").textContent = m === "oficial" ? "Querétaro e Hidalgo casi se borran. Ahí también roban, pero los casos suelen quedar en la fiscalía federal." : "Con los vehículos asegurados que se robaron, la misma autopista vuelve a aparecer. En 17 estados no hay cifra propia, así que ahí la luz es un promedio y puede quedarse corta.";
 }
 function irEscena(n) {
-  if (n === escena) return; escena = n; const f = n === "final"; if (dia && (f || n === "piso")) verDia(); $("#reloj").classList.toggle("fuera", f || n === "piso"); $("#mapa").classList.toggle("fuera", n === "piso"); [".velo", ".zoom"].forEach((x) => $(x).classList.toggle("fuera", f || n === "piso")); mapa?.pausar(n === "piso");
-  if (f) { mapa?.ruta(null); ponerModo("corregido"); mapa?.planeta(chico() ? { radio: innerWidth * .41, x: innerWidth * .56, y: 178 } : { radio: innerHeight * .46, x: innerWidth * .755, y: innerHeight * .47 }); mapa?.hora(15.4, { suave: false }); } else mapa?.hora(estado.hora, { suave: false });
-  if (n === "cero") { mapa?.ruta(null); verCorredor(); if (!cero) { cero = true; ponerModo("oficial"); } }
+  if (n === escena) return; const de = escena; escena = n; const fin = n === "final", mapaSolo = n === "inicio" || n === "cero"; if (dia && !mapaSolo) verDia();
+  $("#mapa").classList.toggle("fuera", n === "piso"); $(".velo").classList.toggle("fuera", n !== "inicio" && n !== "cero"); ["#reloj", ".zoom"].forEach((x) => $(x).classList.toggle("fuera", !mapaSolo)); mapa?.pausar(n === "piso");
+  if (n === "via") { ponerModo("corregido"); if (de === "cero" || !corredor) corredor ??= null; if (!corredor) verCorredor(); trazo57 = true; mapa?.ruta(d57?.geo ? { geo: d57.geo } : null); mapa?.hora(21.5); guiar57(); }
+  else if (fin) { mapa?.ruta(null); ponerModo("corregido"); mapa?.planeta(chico() ? { radio: innerWidth * .41, x: innerWidth * .56, y: 178 } : { radio: innerHeight * .46, x: innerWidth * .755, y: innerHeight * .47 }); mapa?.hora(15.4, { suave: false }); }
+  else if (mapaSolo) mapa?.hora(estado.hora, { suave: de === "via" });
+  if (n === "cero") { mapa?.ruta(null); verCorredor(); if (!cero) { cero = true; ponerModo("oficial"); } else ponerModo($("[data-modo][aria-pressed=true]")?.dataset.modo ?? "corregido"); }
   if (n === "inicio") { ponerModo("corregido"); if (estado.r) pintar(); else verPais(); }
   marcarCiudades();
 }
+// Del mapa a la carretera. Mientras se baja, la cámara desciende hasta la 57 y luego la sigue a la par del tráiler.
+const enVia = (g, u) => { let L = 0; for (let i = 2; i < g.length; i += 2) L += Math.hypot(g[i] - g[i - 2], g[i + 1] - g[i - 1]); let s = u * L; for (let i = 2; i < g.length; i += 2) { const d = Math.hypot(g[i] - g[i - 2], g[i + 1] - g[i - 1]); if (s <= d) return [g[i - 2] + (g[i] - g[i - 2]) * s / d, g[i - 1] + (g[i + 1] - g[i - 1]) * s / d]; s -= d; } return g.slice(-2); };
+let trazo57 = false;
+function guiar57() {
+  if (escena !== "via" || !mapa || !d57?.geo || !corredor) return; const H = innerHeight, g = d57.geo, n = g.length, arriba = $("#la57").getBoundingClientRect().top, tira = $("#calzada").getBoundingClientRect().top, t = Math.max(0, Math.min(1, (H - arriba) / (H + tira - arriba - .62 * H))), u = t * t * (3 - 2 * t);
+  const va = d57.avance(), sigue = va < .975; if (sigue !== trazo57) { trazo57 = sigue; mapa.ruta(sigue ? { geo: g } : null); } // al acabarse la carretera se apaga también su trazo
+  const p = enVia(g, va), giro = Math.atan2(g[0] - g[n - 2], g[1] - g[n - 1]) * 57.29578, c = corredor, a1 = chico() ? 1700 : 3400, ancho = c.ancho * Math.pow(a1 / c.ancho, u), k = c.ancho === a1 ? 0 : (ancho - a1) / (c.ancho - a1), m = (x, y, v) => x + (y - x) * v;
+  mapa.guiar({ x: m(p[0], c.x, k), y: m(p[1], c.y, k), ancho, giro: m(c.giro, giro, u), cabeceo: m(c.cabeceo, 46, u), cx: (c.cx || 0) * k, cy: m(.62 * H - H / 2, c.cy || 0, k) });
+}
 let cero = false;
-function mirarEscena() { const y = innerHeight * .55, p = $(".piso").getBoundingClientRect().top, c = $("#cero").getBoundingClientRect().top; irEscena($("#contacto").getBoundingClientRect().top < innerHeight * 1.15 ? "final" : p < y * .6 ? "piso" : c < y ? "cero" : "inicio"); $("#letreros").classList.toggle("fuera", escena === "piso" || escena === "final" || (escena === "inicio" && scrollY > 70)); }
+function mirarEscena() {
+  const H = innerHeight, y = (q) => $(q).getBoundingClientRect().top; irEscena(y("#contacto") < H * 1.15 ? "final" : y("#rutas") < H * .12 ? "piso" : y("#la57") < H ? "via" : y("#cero") < H * .55 ? "cero" : "inicio");
+  if (escena === "via") guiar57(); if (muestraVista) retratar(); if (escena === "inicio") $(".zoom").classList.toggle("fuera", chico() && scrollY > 70); $("#letreros").classList.toggle("fuera", (escena !== "inicio" && escena !== "cero") || (escena === "inicio" && scrollY > 70));
+}
 
 // ---------- letreros y zoom ----------
 const FIJAS = ["Ciudad de México", "Monterrey", "Guadalajara", "Tijuana", "Mérida", "Veracruz", "Ciudad Juárez", "Culiacán"], CERO = ["Ciudad de México", "Querétaro", "San Luis Potosí", "Pachuca", "Toluca"];
-let abierto = null, estados = {}, nacional = 1, anchoPais = 31000;
+let base = 31000, corredor = null, d57 = null, abierto = null, estados = {}, nacional = 1, anchoPais = 31000;
 const veces = (e) => estados[e].corregido / nacional, cuantas = (v) => (v >= 1.95 ? `${v.toFixed(1)} veces el promedio` : v > 1.05 ? `${Math.round(100 * (v - 1))} % más que el promedio` : v < .95 ? `${Math.round(100 * (1 - v))} % menos que el promedio` : "como el promedio");
 // Lo que dice una ciudad es lo de su estado, porque el dato por municipio no se publica en esta página
 function decirLugar(e) {
   const s = estados[e], n = e === 15 ? "el Estado de México" : e === 9 ? "la Ciudad de México" : s.n, v = veces(e);
-  if (!s.propio) return `En ${n} la fiscalía anotó ${s.den ? `${s.den} ${s.den === 1 ? "robo" : "robos"}` : "cero robos"} a transportista de 2023 a 2025. Las aseguradoras no publican su cifra, así que la luz de aquí es un promedio de 17 estados y puede quedarse corta.`;
+  if (!s.propio) return `Dato poco confiable, con posible subregistro. En ${n} la fiscalía anotó ${s.den ? `${s.den} ${s.den === 1 ? "robo" : "robos"}` : "cero robos"} a transportista de 2023 a 2025. Las aseguradoras no publican su cifra, así que la luz de aquí es un promedio de 17 estados y puede quedarse corta.`;
   return `En ${n} roban ${v >= 1.95 ? `${v.toFixed(1)} veces lo que` : v > 1.05 ? `${Math.round(100 * (v - 1))} % más que` : v < .95 ? `${Math.round(100 * (1 - v))} % menos que` : "casi lo mismo que"} en el promedio del país, por camión que pasa.`;
 }
+// Los cinco puertos con más contenedores. Van como contexto, porque sus rutas no salen con más robos por camión que otras parecidas.
+const PUERTOS = ["Manzanillo|6", "Lázaro Cárdenas|16", "Veracruz|30", "Altamira|28", "Ensenada|2"], ANCLA = '<svg class="ancla" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 5.2V14M5 7.6h6M2.5 9.4C2.9 12 5 14 8 14s5.1-2 5.5-4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="3.5" r="1.7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
 function hacerLugares(l) {
+  if (!l.some((x) => x[0] === "Altamira")) l = [...l, ["Altamira", 3764, -1520, 28, 1]];
   $("#letreros").replaceChildren(); letreros = l.map(([n, x, y, e, hab]) => {
-    const b = document.createElement("button"), c = { n, x, y, e, hab }, s = estados[e]; b.type = "button"; b.tabIndex = -1;
-    b.innerHTML = `<b>${n}</b><i class="dato ${!s.propio ? "nada" : veces(e) > 1.5 ? "alta" : ""}">${s.propio ? cuantas(veces(e)) : `${s.den} ${s.den === 1 ? "denuncia" : "denuncias"} en el estado`}</i><i class="todo">${decirLugar(e)}</i>`;
+    const b = document.createElement("button"), puerto = PUERTOS.includes(`${n}|${e}`), c = { n, x, y, e, hab, puerto }, s = estados[e]; b.type = "button"; b.tabIndex = -1;
+    b.innerHTML = `<b>${puerto ? ANCLA : ""}${n}</b><i class="dato ${!s.propio ? "nada" : veces(e) > 1.5 ? "alta" : ""}">${s.propio ? cuantas(veces(e)) : `${s.den} ${s.den === 1 ? "denuncia" : "denuncias"} en el estado`}</i><i class="todo">${puerto ? "Es uno de los cinco puertos con más contenedores del país. Comparamos las rutas de puerto con otras parecidas y no salen con más robos por camión. " : ""}${decirLugar(e)}</i>`;
     b.onclick = () => { const o = abierto === c ? null : c; abrir(o); if (o) mapa.irA(x, y, 6500, chico() ? { abajo: innerHeight * .42, arriba: 60 } : { abajo: 118, arriba: 60 }); }; $("#letreros").append(b); return { b, c, ve: false, punta: false, medida: {} };
   });
 }
@@ -170,10 +200,10 @@ function colocar(c) {
   if (!mapa || !letreros.length) return; if (c) { anchoVisto = c.camara.ancho; libre = c.libre; }
   const k = anchoVisto / anchoPais, inicio = escena === "inicio", cerca = inicio && !estado.r && libre && k < .8, q = inicio ? estado.q : null, caja = $("#letreros");
   if (cerca !== cercaVista) { cercaVista = cerca; caja.classList.toggle("cerca", cerca);  $("#inicio").classList.toggle("explora", cerca); if (!cerca && abierto && !c) abierto = null; }
-  mapa.tacto(inicio, cerca || (inicio && !!estado.r && libre));
+  mapa.tacto(inicio);
   const puntas = q && estado.r ? [ciudades[q.origen], ciudades[q.destino]] : null, fijas = escena === "cero" ? CERO : innerWidth < 600 ? FIJAS.slice(0, 5) : FIJAS, minimo = 1700 * k * k, puestas = cerca ? estorbos() : [], s = $("#respuesta"), tope = !s.hidden && !chico() ? s.getBoundingClientRect().left - 6 : innerWidth - 8; let cuantos = 0;
   for (const l of abierto ? [letreros.find((l) => l.c === abierto), ...letreros.filter((l) => l.c !== abierto)] : letreros) {
-    const { b, c: g } = l, punta = !!puntas?.some((x) => x.n === g.n && Math.hypot(x.p[0] - g.x, x.p[1] - g.y) < 300), quiere = puntas ? punta : cerca ? g === abierto || g.hab >= minimo : fijas.includes(g.n); let ve = false;
+    const { b, c: g } = l, punta = !!puntas?.some((x) => x.n === g.n && Math.hypot(x.p[0] - g.x, x.p[1] - g.y) < 300), quiere = puntas ? punta : cerca ? g === abierto || g.hab >= minimo || (g.puerto && k < .7) : fijas.includes(g.n) || (g.puerto && inicio && innerWidth > 900); let ve = false;
     if (quiere && cuantos < 34) {
       const p = mapa.proyectar(g.x, g.y, 0);
       if (p.visible) {
@@ -194,6 +224,21 @@ function estorbos() {
 const centroMapa = () => (chico() ? [innerWidth / 2, innerHeight * .28] : cercaVista || escena === "cero" ? [innerWidth / 2, innerHeight * .44] : [innerWidth * .63, innerHeight * .56]);
 $("#z-mas").onclick = () => mapa?.acercar(1.8, ...centroMapa()); $("#z-menos").onclick = () => mapa?.acercar(1 / 1.8, ...centroMapa());
 $("#z-todo").onclick = () => { abrir(null); if (escena === "cero") verCorredor(); else if (estado.r) encuadre(); else verPais(); };
+
+// ---------- la rueda ----------
+// Arriba del todo no hay a dónde subir, así que girar hacia arriba solo puede querer decir acercar. Ya cerca, girar hacia abajo aleja.
+// Cuando la vista vuelve a su tamaño, ese mismo giro se queda quieto un momento y el siguiente ya baja la página.
+const giroRueda = { t: 0, modo: "", signo: 0, desde: 0, subio: -1e4 }; addEventListener("scroll", () => { giroRueda.subio = performance.now(); }, { passive: true });
+addEventListener("wheel", (e) => {
+  if (!mapa || escena !== "inicio" || e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY || e.target.closest?.(".respuesta, .reloj, textarea")) return;
+  const g = giroRueda, hueco = e.timeStamp - g.t, dy = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 400 : 1), signo = Math.sign(dy), nuevo = hueco > (g.modo === "pagina" ? 420 : 230) || signo !== g.signo, cerca = libre && mapa.meta().ancho < base * .985; g.t = e.timeStamp; g.signo = signo;
+  if (nuevo && !(g.modo === "fin" && signo > 0 && e.timeStamp - g.desde < 420)) g.modo = scrollY <= 2 && e.timeStamp - g.subio > 380 && (dy < 0 || cerca) ? "mapa" : "pagina"; // quien viene subiendo la página no quiere acercar
+  if (g.modo === "fin" && e.timeStamp - g.desde > 420) g.modo = "pagina";
+  if (g.modo === "pagina") return; e.preventDefault(); if (g.modo === "fin") return;
+  const k = Math.exp(-Math.max(-140, Math.min(140, dy)) * .0038);
+  if (dy > 0 && mapa.meta().ancho / k >= base * .985) { g.modo = "fin"; g.desde = e.timeStamp; abrir(null); if (estado.r) encuadre(); else verPais(); return; }
+  mapa.acercar(k, e.clientX, e.clientY);
+}, { passive: false });
 
 // ---------- aciertos ----------
 const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"], LARGO = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"], mm = (m) => +m.slice(5) - 1;
@@ -235,22 +280,34 @@ $("#f-rutas").onsubmit = (e) => { e.preventDefault(); verLista(); };
 $("#ejemplo-rutas").onclick = () => { $("#lista").value = EJEMPLO; verLista(); };
 
 // ---------- muestra para empresas ----------
-const MUESTRAS = [["Tlalnepantla", "Guadalajara"], ["Puebla", "Veracruz"], ["Querétaro", "Nuevo Laredo"], ["Ciudad de México", "Monterrey"]]; let cualMuestra = 0, RED = [];
+// Las rutas no se escogen a mano. Son las de más riesgo por kilómetro, de más de 100 km, y el Valle de México cuenta una sola vez.
+const VALLE = ["Ciudad de México", "Ecatepec", "Tlalnepantla"]; let MUESTRAS = [], cualMuestra = 0;
+function escogerMuestras() {
+  const zona = (n) => (VALLE.includes(n) ? "Valle" : n), L = Object.entries(rutas.rutas).map(([k, v]) => { const [i, j] = k.split("-").map((x) => ciudades[+x].n); return { i, j, km: v.a.km, r: v.a.p.reduce((x, y) => x + y, 0) / v.a.km }; }).filter((x) => x.km >= 100 && zona(x.i) !== zona(x.j)).sort((x, y) => y.r - x.r), ya = new Set();
+  MUESTRAS = L.filter((x) => { const k = [zona(x.i), zona(x.j)].sort().join(); return ya.has(k) ? false : ya.add(k); }).slice(0, 6).map((x) => [x.i, x.j]);
+}
 function muestra() { // sale de los mismos datos y la misma cuenta que la consulta
+  if (!MUESTRAS.length) escogerMuestras();
   const [na, nb] = MUESTRAS[cualMuestra], id = (n) => ciudades.findIndex((c) => c.n === n), o = id(na), d = id(nb), r = responder({ origen: o, destino: d, hora: 22, valor: 2e6 }, rutas), c = curvaDe({ origen: o, destino: d }, { conviene: "principal" }), M = Math.max(...c), alta = c.indexOf(M), baja = c.indexOf(Math.min(...c));
-  const W = chico() ? 380 : 640, A = chico() ? 230 : 250, G = r.principal.geo, D = r.desvio?.geo ?? [], T = [...G, ...D], xs = T.filter((_, i) => i % 2 === 0), ys = T.filter((_, i) => i % 2), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = Math.min((W - (chico() ? 232 : 250)) / Math.max(1, x1 - x0), (A - 70) / Math.max(1, y1 - y0)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, X = (x) => W / 2 + (x - cx) * k, Y = (y) => A / 2 - (y - cy) * k;
-  const linea = (g) => { let s = ""; for (let i = 0; i < g.length; i += 2) s += `${i ? "L" : "M"}${X(g[i]).toFixed(1)} ${Y(g[i + 1]).toFixed(1)}`; return s; }, mx = W / 2 / k + 300, my = A / 2 / k + 300, fondo = RED.filter(([, v, p]) => v > 900 && Math.abs(p[0] - cx) < mx && Math.abs(p[1] - cy) < my).map(([, , p]) => linea(p)).join("");
-  const nom = (i) => { const [x, y] = ciudades[i].p, der = X(x) > W / 2; return `<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="5.5"/><text x="${(X(x) + (der ? 12 : -12)).toFixed(1)}" y="${(Y(y) + 5).toFixed(1)}" text-anchor="${der ? "start" : "end"}">${ciudades[i].n}</text>`; };
   const w = chico() ? 380 : 640, h = 132, px = (i) => 4 + (w - 8) * i / 24, py = (v) => 104 - 78 * (v / M), P = Array.from({ length: 25 }, (_, i) => [px(i), py(c[i % 24])]), curva = P.reduce((s, p, i) => { if (!i) return `M${p[0].toFixed(1)} ${p[1].toFixed(1)}`; const a = P[i - 1], m = ((a[0] + p[0]) / 2).toFixed(1); return `${s}C${m} ${a[1].toFixed(1)} ${m} ${p[1].toFixed(1)} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`; }, "");
   const marca = (i, t) => { const x = px(i), y = py(c[i]); return `<path d="M${x} ${y}V104" stroke="#fff" stroke-opacity=".5"/><circle cx="${x}" cy="${y}" r="5" fill="#fff"/><text class="t" x="${x < 60 ? x + 10 : x}" y="${y - 12}" text-anchor="${x < 60 ? "start" : x > w - 60 ? "end" : "middle"}">${t} ${hh(i)}</text>`; };
   const tercero = r.desvio && r.valorDeCorte ? ["El desvío se paga desde", `${corto(Math.ceil(r.valorDeCorte / 1e5) * 1e5)}`, "de pesos en carga, solo por el robo que evita"] : r.conviene === "desvio" ? ["Desvío", "Sí conviene", "con 2 millones de carga a las 22:00"] : ["Desvío", "No conviene", "ninguno baja 20 % el riesgo"];
-  $("#muestra").innerHTML = `<div class="tope"><select id="cual" aria-label="Ruta de la muestra">${MUESTRAS.map((m, i) => `<option value="${i}"${i === cualMuestra ? " selected" : ""}>${m[0]} a ${m[1]}</option>`).join("")}</select><span>Muestra con datos públicos</span></div>
-  <svg class="plano" viewBox="0 0 ${W} ${A}" role="img" aria-label="Ruta de ${na} a ${nb}${D.length ? " y su desvío, con línea punteada" : ""}"><defs><linearGradient id="r-calor" gradientUnits="userSpaceOnUse" x1="${X(x0).toFixed(0)}" x2="${X(x1).toFixed(0)}" y1="0" y2="0"><stop stop-color="#ffb23e"/><stop offset="1" stop-color="#ffb23e"/></linearGradient></defs><path class="red" d="${fondo}"/>${D.length ? `<path class="r2" d="${linea(D)}"/>` : ""}<path class="r1" d="${linea(G)}"/>${nom(o)}${nom(d)}</svg>
+  $("#muestra").innerHTML = `<div class="tope"><h3>Así se ve un diagnóstico</h3><select id="cual" aria-label="Ruta de la muestra">${MUESTRAS.map((m, i) => `<option value="${i}"${i === cualMuestra ? " selected" : ""}>${m[0]} a ${m[1]}</option>`).join("")}</select><span>Muestra con datos públicos</span></div>
+  <div class="plano" role="img" aria-label="Ruta de ${na} a ${nb}${r.desvio ? " y su desvío" : ""} sobre el mapa"><canvas></canvas><span>${na}</span><span>${nb}</span></div>
   <div class="dia"><h3>Riesgo según la hora de salida</h3><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Peor hora ${hh(alta)}, mejor hora ${hh(baja)}"><defs><linearGradient id="m-calor" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="104" y2="24"><stop offset=".45" stop-color="#ffb23e"/><stop offset="1" stop-color="#ff3a24"/></linearGradient></defs><path d="${curva}V104H4Z" fill="url(#m-calor)" opacity=".28"/><path d="${curva}" fill="none" stroke="url(#m-calor)" stroke-width="3"/><path d="M4 104H${w - 4}" stroke="#fff" stroke-opacity=".25"/>${[0, 6, 12, 18, 24].map((i) => `<text x="${px(i)}" y="124" text-anchor="${i === 0 ? "start" : i === 24 ? "end" : "middle"}">${i}</text>`).join("")}${marca(alta, "Peor")}${marca(baja, "Mejor")}</svg></div>
   <dl><div><dt>Peor hora para salir</dt><dd>${hh(alta)}<small>1 de cada ${redondo(1e6 / c[alta])} viajes</small></dd></div><div><dt>Mejor hora para salir</dt><dd>${hh(baja)}<small>1 de cada ${redondo(1e6 / c[baja])} viajes</small></dd></div><div><dt>${tercero[0]}</dt><dd>${tercero[1]}<small>${tercero[2]}</small></dd></div></dl>
-  <p>Sale de la misma cuenta que esta página. La de tu empresa baja a municipio, a hora y a tus propias unidades.</p>`;
+  <p>Son las seis rutas con más riesgo por kilómetro entre las ciudades de esta página, de más de 100 km. La de tu empresa baja a municipio, a hora y a tus propias unidades.</p>`;
+  fotoMuestra = { r, o, d }; retratar();
   $("#cual").onchange = (e) => { cualMuestra = +e.target.value; muestra(); $("#cual").focus(); };
 }
+// El planito es una foto del mismo mapa. Se toma cuando la muestra está a la vista y el mapa grande descansa.
+let fotoMuestra = null, muestraVista = false;
+function retratar() {
+  const caja = $("#muestra .plano"); if (!caja || !fotoMuestra) return; if (!mapa) { caja.hidden = true; return; } if (!muestraVista || escena !== "piso") return;
+  const { r, o, d } = fotoMuestra, p = [ciudades[o].p, ciudades[d].p], v = mapa.foto(caja.querySelector("canvas"), { geo: r.principal.geo, desvio: r.desvio?.geo ?? null, hora: 22, puntos: p }); fotoMuestra = null;
+  caja.querySelectorAll("span").forEach((s, i) => { const izq = v[i][0] > caja.clientWidth * .72, w = s.offsetWidth; s.style.transform = `translate(${Math.max(6, Math.min(caja.clientWidth - w - 6, izq ? v[i][0] - w - 12 : v[i][0] + 12)).toFixed(0)}px, ${Math.max(6, v[i][1] - 32).toFixed(0)}px)`; });
+}
+new IntersectionObserver((l) => { muestraVista = l[l.length - 1].isIntersecting; retratar(); }, { rootMargin: "200px" }).observe($("#muestra"));
 function porEstado(E) { $("#tabla-estados").innerHTML = `<table><thead><tr><th scope="col">Estado</th><th scope="col">Robos por cada 100 millones de km de camión</th><th scope="col">Contra el promedio del país</th><th scope="col">Denuncias de 2023 a 2025</th><th scope="col">Cifra propia de aseguradoras</th></tr></thead><tbody>${Object.values(E).sort((a, b) => b.propio - a.propio || b.corregido - a.corregido).map((s) => `<tr><td>${s.n}</td><td>${s.corregido.toFixed(1)}</td><td>${(s.corregido / nacional).toFixed(1)} veces</td><td>${s.den.toLocaleString("es-MX")}</td><td>${s.propio ? "sí" : "no, es un promedio"}</td></tr>`).join("")}</tbody></table>`; }
 
 // ---------- arranque ----------
@@ -268,13 +325,13 @@ $$(".cabeza a[href^='#'], .varias a").forEach((a) => { a.onclick = (e) => { e.pr
 let quietud = 0, dormido = false; const despierta = () => { clearTimeout(quietud); if (dormido && escena !== "piso") mapa?.pausar(false); dormido = false; quietud = setTimeout(() => { if (!dia && escena !== "piso") { dormido = true; mapa?.pausar(true); } }, 30000); }; // sin nadie enfrente, el mapa descansa
  ["pointermove", "pointerdown", "keydown", "scroll", "touchstart"].forEach((n) => addEventListener(n, despierta, { passive: true }));
 addEventListener("keydown", (e) => { if (e.key === "Escape" && estado.r && escena === "inicio") cerrar(); });
-addEventListener("scroll", mirarEscena, { passive: true }); let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (A) aciertos(A); if (rutas) muestra(); marcarCiudades(); if (escena === "inicio") estado.r ? encuadre() : verPais(); else if (escena === "cero") verCorredor(); else if (escena === "final") { escena = ""; mirarEscena(); } }, 180); });
+addEventListener("scroll", mirarEscena, { passive: true }); let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (A) aciertos(A); if (rutas) muestra(); marcarCiudades(); if (escena === "inicio") estado.r ? encuadre() : verPais(); else if (escena === "cero") verCorredor(); else { if (escena === "via") { verCorredor(); } escena = ""; mirarEscena(); } }, 180); });
 const ahora = new Date(), AHORA = Math.floor((ahora.getHours() + ahora.getMinutes() / 60) * 4) / 4;
 let A = null; ponerHora(AHORA, { desde: "inicio" });
-traer("datos/ruta57.json").then((d) => la57(d, { calzada: $("#calzada"), fiscalia: $("#c-f"), aseguradoras: $("#c-a"), estado: $("#c-e"), tabla: $("#tabla57") })).catch(() => { $("#tira").textContent = "No se pudo cargar la 57. Recarga la página."; });
+traer("datos/ruta57.json").then((d) => { d57 = { geo: d.geo, ...la57(d, { calzada: $("#calzada"), fiscalia: $("#c-f"), aseguradoras: $("#c-a"), estado: $("#c-e"), tabla: $("#tabla57") }) }; guiar57(); }).catch(() => { $("#tira").textContent = "No se pudo cargar la 57. Recarga la página."; });
 traer("datos/aciertos.json").then((d) => { A = d; aciertos(d); }).catch(() => { $("#grafica").textContent = "No se pudo cargar la gráfica. Recarga la página."; });
 Promise.all([traer("datos/mapa.json"), traer("datos/rutas.json")]).then(([m, r]) => {
-  franja = m.franja; rutas = r; ciudades = r.ciudades; PAIS = m.contorno.reduce((x, y) => (y.length > x.length ? y : x)); mapa = crearMapa($("#mapa"), m, { alCuadro: colocar }); estados = m.estados; nacional = m.nacional; RED = m.red; hacerLugares(m.lugares); porEstado(m.estados); muestra(); window.georisk = { mapa, estado, ponerHora };
+  franja = m.franja; rutas = r; ciudades = r.ciudades; PAIS = m.contorno.reduce((x, y) => (y.length > x.length ? y : x)); mapa = crearMapa($("#mapa"), m, { alCuadro: colocar }); estados = m.estados; nacional = m.nacional; hacerLugares(m.lugares); porEstado(m.estados); muestra(); window.georisk = { mapa, estado, ponerHora };
   if (!mapa) { $("#mapa").hidden = $("#letreros").hidden = true; $(".palanca").hidden = $("#modo-dice").hidden = true; } ponerModo("corregido"); ponerHora(AHORA, { desde: "inicio" }); verPais(); marcarCiudades(); mirarEscena();
   const q = new URLSearchParams(location.hash.slice(1)).get("q") ?? new URLSearchParams(location.search).get("q"); if (pendiente ?? q) { const t = (pendiente ?? q).slice(0, 200); $("#texto").value = t; preguntar(t); }
 }).catch((e) => { fallo = true; console.error(e); $("#aviso").textContent = "No se pudieron cargar los datos del mapa. Recarga la página o escríbenos a georisk.latam@gmail.com."; });
