@@ -25,5 +25,5 @@ Las tipografías Overpass y Overpass Mono son libres, con licencia SIL Open Font
 
 ## Cambios del 24 de diciembre de 2026
 
-- El riesgo por hora usa el tránsito de camiones del IMT de 2023 y tres reportes de Overhaul. Antes usaba una tabla de 1991 y dos reportes. La madrugada casi no cambia (de 1.44 a 1.42 veces el promedio) y la tarde sube de 0.55 a 0.64, así que mover la salida ahorra un poco menos de lo que decía la versión anterior.
-- Los ceros de Querétaro se explican por la fiscalía federal, que lleva esos casos y no los publica por municipio.
+- El riesgo por hora usa el tránsito de camiones del IMT de 2023 y cuatro reportes de Overhaul. Antes usaba una tabla de 1991 y dos reportes. La madrugada queda igual (1.44 veces el promedio) y la tarde sube de 0.55 a 0.65, así que mover la salida ahorra un poco menos de lo que decía la versión anterior.
+- Los ceros de Querétaro se explican, hasta donde alcanza el dato, por la fiscalía federal, que no publica por municipio.

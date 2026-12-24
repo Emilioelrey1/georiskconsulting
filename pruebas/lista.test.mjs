@@ -20,6 +20,11 @@ ver("celda con diario", t(P, V, "4 am", "2 millones", "5 diarios"), [[P, V, 4, 2
 ver("csv", "Puebla,Veracruz,04:00,2000000,40", [[P, V, 4, 2e6, 40]]);
 ver("hablado", "de Puebla a Veracruz a las 10 de la noche con 2 millones 12 viajes por semana", [[P, V, 22, 2e6, 52.2]]);
 ver("cero viajes", t(P, V, "4:00", "2000000", "0"), []); ver("no existe", "Toluca a Atlacomulco", []); ver("misma", "Puebla a Puebla", []); ver("vacío", "\n\n", []);
+ver("quincena", "Puebla a Veracruz, 4 am, 2 millones, 3 viajes por quincena", [[P, V, 4, 2e6, 6.5]]);
+ver("tercer día", "Puebla a Veracruz, 4 am, 2 millones, 1 viaje cada tercer día", [[P, V, 4, 2e6, 15.2]]);
+ver("c/semana", "Puebla a Veracruz, 4 am, 2 millones, 4 c/semana", [[P, V, 4, 2e6, 17.4]]);
+ver("título semanal", [t("Origen", "Destino", "Hora", "Valor", "Viajes por semana"), t(P, V, "4:00", "2000000", "10")].join("\n"), [[P, V, 4, 2e6, 43.5]]);
+ver("cinco de la mañana en decimal", t(P, V, "0.208333333", "2000000", "30"), [[P, V, 5, 2e6, 30]]); ver("ocho en decimal", t(P, V, "0.333333333", "2000000", "30"), [[P, V, 8, 2e6, 30]]);
 // ida y vuelta con lo que copia la página
 const { bien: b } = leer("Tlalnepantla a Querétaro, 5 am, 3 millones, 60 viajes\nPuebla a Veracruz, 10 pm, 2 millones, 40 viajes\nQuerétaro a Manzanillo, 10 pm, 8 millones, 12 viajes", C, { hora: 9 }), o = ordenar(b, R), hh = (h) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
 const copia = [["Origen", "Destino", "Hora", "Valor de la carga", "Viajes al mes", "Un robo cada tantos viajes", "Pérdida esperada al año", "Mejor hora", "Pérdida a la mejor hora"], ...o.filas.map((f) => [C[f.origen].n, C[f.destino].n, hh(f.hora), f.valor, Math.round(f.viajes), Math.round(f.unoEn), Math.round(f.perdida), "12:00", 5])].map((x) => x.join("\t")).join("\n");

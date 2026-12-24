@@ -6,7 +6,7 @@ const CAMION = `<svg viewBox="0 0 44 150" width="44" height="150" aria-hidden="t
 export function la57(d, { calzada, fiscalia, aseguradoras, estado, tabla }) {
   const T = d.tramos.map((t) => ({ ...t, sf: suma(t.f), sa: t.a ? suma(t.a) : null }));
   let ancho = 0, tramos = [], camion = 0;
-  tabla.innerHTML = `<table><thead><tr><th scope="col">Municipio</th><th scope="col">Km de autopista</th><th scope="col">Robos en la fiscalía estatal</th><th scope="col">Vehículos asegurados robados</th></tr></thead><tbody>${T.map((t) => `<tr><td>${t.n}, ${t.e}</td><td>${t.km}</td><td>${n(t.sf)}</td><td>${t.sa === null ? "no se publica" : n(t.sa) + (t.dn ? " *" : "")}</td></tr>`).join("")}</tbody></table><p>* De diciembre de 2022 a noviembre de 2025, porque AMIS solo publicó esos meses para estos municipios.</p>`;
+  tabla.innerHTML = `<table><thead><tr><th scope="col">Municipio</th><th scope="col">Km de autopista</th><th scope="col">Robos en la fiscalía estatal</th><th scope="col">Vehículos asegurados robados</th></tr></thead><tbody>${T.map((t) => `<tr><td>${t.n}, ${t.e}</td><td>${t.km}</td><td>${n(t.sf)}</td><td>${t.sa === null ? "fuera de los 15" : n(t.sa) + ["", " *", " **"][t.dn || 0]}</td></tr>`).join("")}</tbody></table><p>AMIS publica solo los 15 municipios con más robos de cada corte. * De diciembre de 2022 a noviembre de 2025. ** De agosto de 2022 a julio de 2025.</p>`;
 
   function armar() {
     const W = calzada.clientWidth; if (!W || W === ancho) return; ancho = W;
@@ -18,15 +18,15 @@ export function la57(d, { calzada, fiscalia, aseguradoras, estado, tabla }) {
       const h = Math.round(t.km * KM) + cabeza, filas = filasDe(t);
       const rayas = (total, s) => { let o = ""; for (let i = 0; i < total; i++) o += `M${(cx + s * (via / 2 + 9 + Math.floor(i / filas) * paso)).toFixed(1)} ${cabeza + 4 + (i % filas) * fila}v${alto}`; return o; };
       const dibujo = `<path class="f" d="${rayas(t.sf, -1)}"/><path class="a" d="${rayas(t.sa || 0, 1)}"/>`, svg = (c) => `<svg class="${c}" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}">${dibujo}</svg>`;
-      html += `<div class="mun" style="top:${y}px;height:${h}px">${svg("lejos")}${svg("pasado")}<p class="i"><b>${t.n}</b> <span>${n(t.sf)}</span></p><p class="d">${t.sa === null ? "AMIS no lo publica" : `<b>${n(t.sa)}</b>`}</p></div>`;
+      html += `<div class="mun" style="top:${y}px;height:${h}px">${svg("lejos")}${svg("pasado")}<p class="i"><b>${t.n}</b> <span>${n(t.sf)}</span></p><p class="d">${t.sa === null ? "Fuera de los 15 de AMIS" : `<b>${n(t.sa)}</b>`}</p></div>`;
       tramos.push({ y, h, e: t.e, f: t.sf, a: t.sa }); y += h;
     }
     const q = tramos[10], fin = tramos[13];
     calzada.style.height = y + "px"; calzada.style.setProperty("--via", via + "px");
-    calzada.innerHTML = `<div class="asfalto"></div>${html}<div class="vacio" style="top:${q.y + cabeza + 40}px;height:${fin.y - q.y - 80}px"><p>La página cargó bien. La fiscalía de Querétaro no anotó un solo robo a transportista en estos tres años. Los lleva la federal.</p></div><div class="camion">${CAMION}</div>`;
+    calzada.innerHTML = `<div class="asfalto"></div>${html}<div class="vacio" style="top:${q.y + cabeza + 40}px;height:${fin.y - q.y - 80}px"><p>La página cargó bien. La fiscalía de Querétaro no anotó un solo robo a transportista en estos tres años. Todo indica que los lleva la federal.</p></div><div class="camion">${CAMION}</div>`;
     calzada.querySelectorAll(".pasado").forEach((e, i) => { tramos[i].s = e; }); camion = -1; mover();
   }
-  // Cada estado abre su propia cuenta, así Querétaro cierra con la suya y no con la suma de todos.
+  // Cada estado abre su propia cuenta, así Querétaro cierra con la suya. Solo suman los municipios que tienen las dos cifras.
   function mover() {
     if (!tramos.length) return; const r = calzada.getBoundingClientRect(); if (r.bottom < -300 || r.top > innerHeight + 300) return;
     const y = Math.round(Math.max(0, Math.min(r.height, innerHeight * 0.55 - r.top))); if (y === camion) return; camion = y;
@@ -34,9 +34,9 @@ export function la57(d, { calzada, fiscalia, aseguradoras, estado, tabla }) {
     let f = 0, a = 0, hay = false;
     tramos.forEach((t, k) => {
       const u = Math.max(0, Math.min(1, (y - t.y) / t.h)); if (t.u !== u) { t.u = u; t.s.style.visibility = u ? "visible" : "hidden"; t.s.style.clipPath = u < 1 ? `inset(0 0 ${Math.round(t.h * (1 - u))}px 0)` : "none"; }
-      if (k >= j && k <= i) { f += t.f * u; if (t.a !== null) { a += t.a * u; hay = true; } }
+      if (k >= j && k <= i && t.a !== null) { f += t.f * u; a += t.a * u; hay = true; }
     });
-    fiscalia.textContent = n(Math.round(f)); aseguradoras.textContent = hay ? n(Math.round(a)) : "sin dato"; if (estado.textContent !== aqui) estado.textContent = aqui;
+    fiscalia.textContent = n(Math.round(f)); aseguradoras.textContent = hay ? n(Math.round(a)) : "0"; if (estado.textContent !== aqui) estado.textContent = aqui;
   }
   armar(); let pide = 0; const al = () => { if (!pide) pide = requestAnimationFrame(() => { pide = 0; mover(); }); };
   addEventListener("scroll", al, { passive: true }); new ResizeObserver(armar).observe(calzada);
