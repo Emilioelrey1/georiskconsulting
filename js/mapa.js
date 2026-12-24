@@ -99,13 +99,13 @@ void main() {
 // una raya con un filo del color del suelo para que se distinga de la de atrás, como en un grabado.
 const TRAZO_V = `${COMUN}${PROY}${RIESGO}
 layout(location=0) in vec4 aP; // x, y, estado, recorrido
-uniform float uAncho, uFilo, uAlza, uRevela; out float vX; flat out vec3 vC; flat out float vW; out float vY;
+uniform float uAncho, uFilo, uAlza, uRevela, uCorte; out float vX; flat out vec3 vC; flat out float vW; out float vY;
 void main() {
   float r = uRies[int(aP.z)] * uFactor, h = min(r, uTope) * uKz * uAlza * smoothstep(0., .02, uRevela - aP.w);
   vec3 a = proy(vec3(aP.xy, 0.)), b = proy(vec3(aP.xy, h)); vec2 u = b.xy - a.xy; float l = length(u);
   gl_Position = vec4(2., 2., 2., 1.); if (a.z < uD * .15 || l < 1.2) return; u /= l;
   float w = uAncho * clamp(uD / a.z, .7, 1.4), m = w + uFilo + 1., x = (gl_VertexID & 1) == 0 ? -m : m, y = gl_VertexID < 2 ? 0. : l + uFilo;
-  vX = x; vY = y - l; vW = w; vC = mix(uBajo, uAlto, step(26., r));
+  vX = x; vY = y - l; vW = w; vC = mix(uBajo, uAlto, step(uCorte, r));
   gl_Position = vec4((a.xy + vec2(u.y, -u.x) * x + u * y) * 2. / uTam, 0., 1.);
 }`;
 const TRAZO_F = `${COMUN} in float vX; flat in vec3 vC; flat in float vW; in float vY; out vec4 o; uniform vec3 uFondo; uniform float uAl, uFilo;
@@ -441,7 +441,7 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
     const conLuces = !quieto.matches;
     const lucesDe = (b, tex, { n, color, al, radio, carril }) => { usar(P.luces); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(uso.uCam, 0); u1("uPasos", pasos); u1("uCarril", carril * dpr); u1("uRadio", radio * dpr); u1("uParte", n); u4("uColor", color, al); u1("uTapa", 1); tramos(b); };
     if (conLuces) lucesDe(B.flota, T.red, { n: W < 700 ? 400 : 900, color: c("luces"), al: 0.9 * (1 - atras), radio: limitar(0.5 * Math.pow(cerca, 0.8), 0.5, 1.9), carril: 0.5 * cerca });
-    const palosDe = (b, { ancho, alza = 1, al = 1, hasta = 9, filo = 0.8, a = bajo, z = alto }) => { usar(P.trazo); u3("uBajo", a); u3("uAlto", z); u1("uKz", k * subida); u1("uTope", 90); u1("uAlza", alza); u1("uAncho", ancho * dpr); u1("uFilo", filo * dpr); u1("uRevela", hasta); u1("uAl", al); u3("uFondo", suelo); tramos(b); };
+    const palosDe = (b, { ancho, alza = 1, al = 1, hasta = 9, filo = 0.8, a = bajo, z = alto }) => { usar(P.trazo); u3("uBajo", a); u3("uAlto", z); u1("uKz", k * subida); u1("uTope", 90); u1("uCorte", 2 * datos.nacional); u1("uAlza", alza); u1("uAncho", ancho * dpr); u1("uFilo", filo * dpr); u1("uRevela", hasta); u1("uAl", al); u3("uFondo", suelo); tramos(b); };
     palosDe(B.palos, { ancho: limitar(1.5 * Math.pow(cerca, 0.5), 1.35, 2.2), a: mezcla3(bajo, suelo, atras), z: mezcla3(alto, suelo, atras) });
     if (trazo && rutaAl > 0.003) {
       const col = c("ruta"), ancho = limitar(1.7 * Math.pow(cerca, 0.75), 1.9, 5), r = revela * 1.03, men = ancho * 0.5;
