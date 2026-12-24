@@ -18,7 +18,7 @@ body { font: 400 18px/1.5 Overpass, "Highway Gothic", "Segoe UI", sans-serif; co
 h1, h2, h3 { text-wrap: balance; }
 h2 { font-size: clamp(40px, 6.2vw, 96px); font-weight: 900; line-height: .93; letter-spacing: -.045em; }
 h3 { font-size: 21px; line-height: 1.25; font-weight: 700; }
-p { max-width: 62ch; }
+p { max-width: 62ch; text-wrap: pretty; }
 a { color: inherit; text-underline-offset: 3px; }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; min-height: 44px; padding: 8px 14px; }
@@ -132,7 +132,7 @@ h1 { line-height: 1; }
 .vacio { position: absolute; left: 0; width: calc(50% - var(--via) / 2 - 30px); z-index: 1; pointer-events: none; } .vacio p { position: sticky; top: 36vh; font-size: clamp(17px, 2.2vw, 30px); font-weight: 800; line-height: 1.12; letter-spacing: -.02em; max-width: 15em; text-wrap: balance; margin-left: 190px; background: var(--asfalto); padding: 14px 0; }
 .camion { position: absolute; inset: 0; pointer-events: none; z-index: 2; } .camion svg { position: sticky; top: calc(55vh - 150px); display: block; margin-left: calc(50% - 22px); }
 .cierre57 { max-width: 1240px; margin: 0 auto; padding: 70px var(--m) clamp(72px, 9vw, 130px); display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px clamp(32px, 5vw, 80px); align-items: start; } .cierre57 > .grande { grid-row: span 2; } .cierre57 details { grid-column: 1 / -1; margin: 0; }
-.grande { font-size: clamp(27px, 3.4vw, 50px); font-weight: 800; line-height: 1.06; letter-spacing: -.035em; max-width: 22em; outline-offset: 10px; }
+.grande { text-wrap: balance; font-size: clamp(27px, 3.4vw, 50px); font-weight: 800; line-height: 1.06; letter-spacing: -.035em; max-width: 22em; outline-offset: 10px; }
 .la57 details, .la57 summary { color: #fff; } .la57 .tabla td, .la57 .tabla th { border-color: #5f5d56; }
 
 /* Tus rutas */
@@ -145,8 +145,10 @@ textarea { display: block; width: 100%; resize: vertical; background: var(--pane
 #copiar-orden { border: 3px solid var(--tinta); font-weight: 700; padding: 10px 16px 7px; } #copiar-orden:hover { background: var(--tinta); color: var(--mar); }
 
 /* Aciertos */
+#aciertos { background: var(--suelo); transition: background-color .24s; }
 .dos { display: grid; grid-template-columns: 1.5fr 1fr; gap: clamp(32px, 6vw, 96px); align-items: end; } .dos p { margin-top: 18px; }
-.placa { border: 3px solid var(--tinta); padding: 22px 24px 18px; } .placa div div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 12px 0 7px; border-bottom: 1px solid var(--tinta); } .placa b { text-align: right; font-size: 52px; font-weight: 900; letter-spacing: -.05em; line-height: .9; font-variant-numeric: tabular-nums; } .placa small { font-size: 16px; grid-column: 2; text-align: right; } .placa p { font-size: 15.5px; line-height: 1.4; margin-top: 12px; }
+/* El pronóstico va en un tablero de mensajes, como los de la autopista */
+.placa { background: #17150e; color: #ffc20e; padding: 26px 28px 20px; border: 10px solid #3a3933; font-family: "Overpass Mono", ui-monospace, monospace; } .placa h3 { font-size: 17px; font-weight: 600; } .placa div div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 16px 0 4px; } .placa span { font-size: 17px; } .placa b { text-align: right; font-size: 66px; font-weight: 700; letter-spacing: -.06em; line-height: .85; } .placa small { font-size: 15px; grid-column: 2; text-align: right; } .placa p { font-size: 14px; line-height: 1.45; margin-top: 16px; color: #e9e6da; }
 .grafica { margin-top: 56px; } #grafica { position: relative; } #grafica svg { display: block; width: 100%; height: auto; overflow: visible; }
 .leyenda { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 16px; font-weight: 600; margin-bottom: 14px; } .leyenda span { display: inline-flex; align-items: center; gap: 9px; } .leyenda span::before { content: ""; width: 9px; height: 20px; background: var(--bajo); } .leyenda .l-pron::before { background: var(--alto); height: 4px; width: 24px; }
 #grafica text { fill: var(--tinta); font-size: 15px; font-weight: 600; } #grafica .eje { stroke: var(--linea); opacity: .55; } #grafica .real { stroke: var(--bajo); } #grafica .pron { stroke: var(--alto); stroke-width: 4; } #grafica .rango { fill: none; stroke: var(--alto); stroke-width: 2; } #grafica .cursor { stroke: var(--tinta); }
@@ -170,7 +172,7 @@ figcaption, details { font-size: 16px; margin-top: 12px; } summary { cursor: poi
 .caja::after { content: ""; position: absolute; inset: auto -12px -22px; height: 22px; background: repeating-linear-gradient(90deg, #d11a08 0 66px, #fff 66px 110px); }
 .puerta { position: relative; padding: clamp(28px, 4.4vw, 64px) clamp(56px, 6vw, 92px); min-height: 430px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; } .puerta + .puerta { border-left: 5px solid #7c7e79; }
 .puerta::before { content: ""; position: absolute; top: 0; bottom: 0; width: 9px; background: linear-gradient(#17150e 0 0) 50% 62% / 100% 74px no-repeat, #a4a6a1; } .puerta:first-child::before { right: 30px; } .puerta:last-child::before { left: 30px; }
-.puerta h2 { font-size: clamp(46px, 6.6vw, 100px); } .puerta p { font-size: 19px; } .correo { margin-top: 22px; } .correo a { font-size: clamp(20px, 2.25vw, 33px); font-weight: 800; letter-spacing: -.035em; text-decoration-thickness: 3px; } #copiar { margin-top: 14px; border: 3px solid; font-weight: 700; padding: 10px 16px 7px; } #copiar:hover { background: #17150e; color: #fff; }
+.puerta h2 { font-size: clamp(44px, 5.7vw, 86px); } .puerta p { font-size: 19px; } .correo { margin-top: 22px; } .correo a { font-size: clamp(20px, 2.25vw, 33px); font-weight: 800; letter-spacing: -.035em; text-decoration-thickness: 3px; } #copiar { margin-top: 14px; border: 3px solid; font-weight: 700; padding: 10px 16px 7px; } #copiar:hover { background: #17150e; color: #fff; }
 footer { background: var(--asfalto); color: #dcdad2; padding: 10px var(--m) 40px; font-size: 16px; } footer p { max-width: 1180px; margin: 0 auto; }
 .sinjs { position: fixed; inset: auto 0 0; background: var(--boton); color: var(--enboton); padding: 16px; z-index: 9; max-width: none; }
 

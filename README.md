@@ -11,7 +11,7 @@ y entra a http://localhost:8000
 ## Qué hay
 
 - `index.html` y `css/estilo.css`, el texto y la cara de la página.
-- `js/luz.js`, los cuatro turnos del día. Cada franja horaria del dato público tiene sus colores, sacados de la carretera (asfalto y cinta reflejante, señal preventiva, cal, señal de destino).
+- `js/luz.js`, los cuatro turnos del día. Cada franja horaria del dato público lleva el color de una señal mexicana (el rojo del ALTO en la madrugada, el amarillo de la preventiva, el blanco de la restrictiva y el verde de la de destino).
 - `js/mapa.js`, el mapa en WebGL2. Cada raya sale de un punto de carretera y su altura es el riesgo por camión que pasa.
 - `js/consulta.js`, entiende la ruta escrita o dictada y hace la cuenta.
 - `js/la57.js`, la autopista México–Querétaro con una raya por cada robo registrado y por cada vehículo asegurado robado.

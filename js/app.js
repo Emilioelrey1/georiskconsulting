@@ -16,7 +16,7 @@ let turnoVisto = null, PAIS = [], mapa = null, franja = [1, 1, 1, 1], rutas = nu
 // ---------- hora y luz ----------
 function ponerHora(h, { desde = "barra" } = {}) {
   estado.hora = h; const p = colores(h);
-  if (p !== turnoVisto) { turnoVisto = p; for (const k in p) if (k !== "nombre") raiz.style.setProperty("--" + k, p[k]); raiz.dataset.turno = p.nombre; $("#color-alto").textContent = p.nombre === "noche" ? "amarillo" : "rojo"; $('meta[name="theme-color"]').content = p.mar; }
+  if (p !== turnoVisto) { turnoVisto = p; for (const k in p) if (k !== "nombre") raiz.style.setProperty("--" + k, p[k]); raiz.dataset.turno = p.nombre; $("#color-alto").textContent = p.nombre === "noche" || p.nombre === "madrugada" ? "amarillo" : "rojo"; $('meta[name="theme-color"]').content = p.mar; }
   $$("[data-hora]").forEach((e) => { e.textContent = hh(h); });
   const f = factorHora(h, franja); const c = innerWidth <= 460, dia_ = c ? "" : " del día", F = f > 1.08 ? `${c ? "" : "Riesgo "}${f.toFixed(1)} veces el promedio${dia_}` : f < .92 ? `${c ? "" : "Riesgo "}${Math.round(100 * (1 - f))} % bajo el promedio${dia_}` : `${c ? "Cerca del" : "Riesgo cerca del"} promedio${dia_}`;
   const b = $("#hora"); if (desde !== "barra") b.value = h; decirHora(F);
