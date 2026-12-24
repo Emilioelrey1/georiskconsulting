@@ -1,4 +1,4 @@
-import { colores, factorHora } from "./luz.js";
+import { factorHora } from "./luz.js";
 import { crearMapa } from "./mapa.js";
 import { entender, responder, redondo } from "./consulta.js";
 import { la57 } from "./la57.js";
@@ -11,12 +11,11 @@ const corto = (n) => n >= 1e6 ? `${(n / 1e6).toLocaleString("es-MX", { maximumFr
 const tarda = (h) => { const m = Math.round(h * 60 / 5) * 5; return Math.abs(m) < 5 ? "lo mismo" : `${Math.abs(m) < 90 ? Math.abs(m) + " minutos" : Math.abs(h).toFixed(1) + " horas"} ${m > 0 ? "más" : "menos"}`; };
 const traer = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
 const estado = { hora: 22, q: null, r: null, modo: "corregido", voz: false };
-let turnoVisto = null, PAIS = [], mapa = null, franja = [1, 1, 1, 1], rutas = null, ciudades = [], letreros = [], escena = "inicio", parcial = null, pendiente = null;
+let PAIS = [], mapa = null, franja = [1, 1, 1, 1], rutas = null, ciudades = [], letreros = [], escena = "inicio", parcial = null, pendiente = null;
 
 // ---------- hora y luz ----------
 function ponerHora(h, { desde = "barra" } = {}) {
-  estado.hora = h; const p = colores(h);
-  if (p !== turnoVisto) { turnoVisto = p; for (const k in p) if (k !== "nombre") raiz.style.setProperty("--" + k, p[k]); raiz.dataset.turno = p.nombre; $("#color-alto").textContent = p.nombre === "noche" || p.nombre === "madrugada" ? "amarillo" : "rojo"; $('meta[name="theme-color"]').content = p.mar; }
+  estado.hora = h;
   $$("[data-hora]").forEach((e) => { e.textContent = hh(h); });
   const f = factorHora(h, franja); const c = innerWidth <= 460, dia_ = c ? "" : " del día", F = f > 1.08 ? `${c ? "" : "Riesgo "}${f.toFixed(1)} veces el promedio${dia_}` : f < .92 ? `${c ? "" : "Riesgo "}${Math.round(100 * (1 - f))} % bajo el promedio${dia_}` : `${c ? "Cerca del" : "Riesgo cerca del"} promedio${dia_}`;
   const b = $("#hora"); if (desde !== "barra") b.value = h; decirHora(F);
@@ -131,7 +130,7 @@ function decir() {
 // ---------- escenas ----------
 function ponerModo(m) {
   estado.modo = m; mapa?.modo(m); $$("[data-modo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modo === m)));
-  $("#modo-dice").textContent = m === "oficial" ? "Querétaro e Hidalgo casi se borran. Ahí también roban, pero los casos suelen quedar en la fiscalía federal." : "Con los vehículos asegurados que se robaron, la misma autopista vuelve a aparecer. En 17 estados no hay cifra propia, así que ahí la raya es un promedio y puede quedarse corta.";
+  $("#modo-dice").textContent = m === "oficial" ? "Querétaro e Hidalgo casi se borran. Ahí también roban, pero los casos suelen quedar en la fiscalía federal." : "Con los vehículos asegurados que se robaron, la misma autopista vuelve a aparecer. En 17 estados no hay cifra propia, así que ahí la luz es un promedio y puede quedarse corta.";
 }
 function irEscena(n) {
   if (n === escena) return; escena = n; if (dia && n === "piso") verDia(); $("#reloj").classList.toggle("fuera", n === "piso"); $("#mapa").classList.toggle("fuera", n === "piso"); mapa?.pausar(n === "piso");

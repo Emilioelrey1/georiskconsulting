@@ -1,16 +1,12 @@
-// Cuatro turnos, uno por cada franja que trae el dato público de robo de carga.
-// Los colores son los de cuatro señales mexicanas: el rojo del ALTO, el amarillo de la preventiva, el blanco de la
-// restrictiva y el verde de la de destino. La madrugada, que es la hora con más riesgo, lleva el rojo.
-const TURNOS = [
-  { nombre: "madrugada", mar: "#a8140a", suelo: "#860d05", carretera: "#c4574c", linea: "#e39a92", tinta: "#ffffff", tinta2: "#ffe3df", panel: "#730a03", bajo: "#f0aaa2", alto: "#ffd100", luces: "#ffffff", ruta: "#ffffff", boton: "#ffffff", enboton: "#730a03", senal: "#006b4a", ensenal: "#ffffff" },
-  { nombre: "mañana", mar: "#ffc20e", suelo: "#ffd451", carretera: "#c08c00", linea: "#7a5800", tinta: "#17150e", tinta2: "#443900", panel: "#ffe08a", bajo: "#17150e", alto: "#c31400", luces: "#17150e", ruta: "#17150e", boton: "#17150e", enboton: "#ffd451", senal: "#00573f", ensenal: "#ffffff" },
-  { nombre: "tarde", mar: "#e6e9e3", suelo: "#fbfcfa", carretera: "#b4bab2", linea: "#737b71", tinta: "#141614", tinta2: "#454b45", panel: "#ffffff", bajo: "#2f9478", alto: "#a80f00", luces: "#141614", ruta: "#141614", boton: "#141614", enboton: "#ffffff", senal: "#00664a", ensenal: "#ffffff" },
-  { nombre: "noche", mar: "#00553d", suelo: "#004430", carretera: "#2f8063", linea: "#7db9a3", tinta: "#ffffff", tinta2: "#cfe6dc", panel: "#003827", bajo: "#86cdb1", alto: "#ffd100", luces: "#ffffff", ruta: "#ffffff", boton: "#ffd100", enboton: "#17150e", senal: "#ffd100", ensenal: "#17150e" },
-];
-const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const RGB = TURNOS.map((t) => Object.fromEntries(Object.entries(t).filter(([, v]) => v[0] === "#").map(([k, v]) => [k, rgb(v)])));
+// Una sola luz para toda la página, la de la carretera de noche. Negro, blanco y nada más.
+// El color se reserva para el riesgo, de ámbar de alumbrado a rojo de luz de freno.
+// Los colores de la interfaz están en css/estilo.css. Aquí van los del mapa.
+export const RIESGO_BAJO = [255, 178, 62], RIESGO_ALTO = [238, 40, 30], RUTA = [255, 255, 255];
+const NOCHE = { // para el mapa, en [r, g, b]
+  suelo: [27, 27, 29], mar: [0, 0, 0], vecino: [0, 0, 0], carretera: [78, 78, 84], luces: [255, 214, 150], tinta: [255, 255, 255], tinta2: [185, 185, 191], panel: [27, 27, 29], noche: 1, claro: false,
+};
+export const luz = () => NOCHE;
 
+// El dato por hora trae cuatro franjas de seis horas y no se inventan los valores de en medio.
 export const turno = (h) => Math.floor((((h % 24) + 24) % 24) / 6);
-export const colores = (h) => TURNOS[turno(h)];            // en hexadecimal, para la hoja de estilo
-export const luz = (h) => RGB[turno(h)];                    // en [r, g, b], para el mapa
-export const factorHora = (h, franja) => franja[turno(h)];  // el dato tiene cuatro valores y no se inventan los de en medio
+export const factorHora = (h, franja) => franja[turno(h)];
