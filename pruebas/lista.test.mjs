@@ -1,0 +1,27 @@
+import { leer, ordenar } from "../js/lista.js"; import fs from "fs";
+const R = JSON.parse(fs.readFileSync(new URL("../datos/rutas.json", import.meta.url))), C = R.ciudades; let bien = 0, mal = 0;
+const ver = (nombre, texto, espera) => { const { bien: b, mal: m } = leer(texto, C, { hora: 9 }); const sale = b.map((x) => [C[x.origen].n, C[x.destino].n, x.hora, x.valor, Math.round(x.viajes * 10) / 10]); const ok = JSON.stringify(sale) === JSON.stringify(espera); ok ? bien++ : mal++; if (!ok) console.log("MAL", nombre, JSON.stringify(sale), m); };
+const P = "Puebla", V = "Veracruz", t = (...c) => c.join("\t");
+ver("cinco columnas", t(P, V, "04:00", "2000000", "40"), [[P, V, 4, 2e6, 40]]);
+ver("mil doscientos", t(P, V, "04:00", "2000000", "1,200"), [[P, V, 4, 2e6, 1200]]);
+ver("hora vacía", t(P, V, "", "2000000", "40"), [[P, V, 9, 2e6, 40]]);
+ver("valor vacío", t(P, V, "04:00", "", "40"), [[P, V, 4, 1e6, 40]]);
+ver("sin columna de hora", t(P, V, "2000000", "40"), [[P, V, 9, 2e6, 40]]);
+ver("hora sola", t(P, V, "22", "$2,000,000", "30"), [[P, V, 22, 2e6, 30]]);
+ver("hora decimal de Excel", t(P, V, "0.9375", "2000000", "30"), [[P, V, 22.5, 2e6, 30]]);
+ver("títulos en otro orden", [t("Viajes", "Destino", "Origen", "Valor", "Hora"), t("12", V, P, "3000000", "5:30")].join("\n"), [[P, V, 5.5, 3e6, 12]]);
+ver("diario", "Puebla a Veracruz, 4 am, 2 millones, 1 viaje diario", [[P, V, 4, 2e6, 30.4]]);
+ver("diarios", "Puebla a Veracruz, 4 am, 2 millones, 5 viajes diarios", [[P, V, 4, 2e6, 152]]);
+ver("barra día", "Puebla a Veracruz, 4 am, 2 millones, 5/día", [[P, V, 4, 2e6, 152]]);
+ver("semanales", "Puebla a Veracruz, 4 am, 2 millones, 3 semanales", [[P, V, 4, 2e6, 13.1]]);
+ver("x semana", "Puebla a Veracruz, 4 am, 2 millones, 2.5 x semana", [[P, V, 4, 2e6, 10.9]]);
+ver("anuales", "Puebla a Veracruz, 4 am, 2 millones, 100 viajes anuales", [[P, V, 4, 2e6, 8.3]]);
+ver("celda con diario", t(P, V, "4 am", "2 millones", "5 diarios"), [[P, V, 4, 2e6, 152]]);
+ver("csv", "Puebla,Veracruz,04:00,2000000,40", [[P, V, 4, 2e6, 40]]);
+ver("hablado", "de Puebla a Veracruz a las 10 de la noche con 2 millones 12 viajes por semana", [[P, V, 22, 2e6, 52.2]]);
+ver("cero viajes", t(P, V, "4:00", "2000000", "0"), []); ver("no existe", "Toluca a Atlacomulco", []); ver("misma", "Puebla a Puebla", []); ver("vacío", "\n\n", []);
+// ida y vuelta con lo que copia la página
+const { bien: b } = leer("Tlalnepantla a Querétaro, 5 am, 3 millones, 60 viajes\nPuebla a Veracruz, 10 pm, 2 millones, 40 viajes\nQuerétaro a Manzanillo, 10 pm, 8 millones, 12 viajes", C, { hora: 9 }), o = ordenar(b, R), hh = (h) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
+const copia = [["Origen", "Destino", "Hora", "Valor de la carga", "Viajes al mes", "Un robo cada tantos viajes", "Pérdida esperada al año", "Mejor hora", "Pérdida a la mejor hora"], ...o.filas.map((f) => [C[f.origen].n, C[f.destino].n, hh(f.hora), f.valor, Math.round(f.viajes), Math.round(f.unoEn), Math.round(f.perdida), "12:00", 5])].map((x) => x.join("\t")).join("\n");
+const o2 = ordenar(leer(copia, C, { hora: 9 }).bien, R); Math.abs(o2.perdida - o.perdida) < 1 && o2.filas.length === 3 ? bien++ : (mal++, console.log("MAL ida y vuelta", o.perdida, o2.perdida, o2.filas.length));
+console.log(bien, "bien", mal, "mal");
