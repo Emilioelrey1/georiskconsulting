@@ -487,7 +487,7 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
 
     if (trazo && rutaAl > 0.003) {
       const claro = N3(RUTA), ancho = limitar(1.55 * Math.pow(cerca, 0.75), 1.7, 5), r = revela * 1.03;
-      const cintasDe = (f) => { usar(P.cinta); u3("uBajo", bajo); u3("uAlto", alto); u1("uKz", k); f(); }, filo = negro, men = ancho * 0.52, colMen = mezcla3(claro, negro, 0.38);
+      const cintasDe = (f) => { usar(P.cinta); u3("uBajo", bajo); u3("uAlto", alto); u1("uKz", k); f(); }, filo = negro, men = ancho * (trazo?.viva ? 0.74 : 0.52), colMen = mezcla3(claro, negro, trazo?.viva ? 0.06 : 0.38);
       cintasDe(() => {
         if (trazo.menor) cinta(trazo.menor.b, { ancho: men + 1.1, color: filo, al: 0.85 * rutaAl, hasta: r });
         cinta(trazo.mayor.b, { ancho: ancho * 5, color: claro, halo: 0.2 * rutaAl, hasta: r }); cinta(trazo.mayor.b, { ancho: ancho + 1.5, color: filo, al: 0.95 * rutaAl, hasta: r });
@@ -601,7 +601,7 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
       bajarRuta(); const des = r.desvio && r.desvio.length >= 4 ? r.desvio : null, porDes = des && r.principal === "desvio", may = porDes ? des : r.geo, men = porDes ? r.geo : des;
       const mayor = trazar(may), puntos = remuestrear(may, Math.max(PASO, mayor.largo / 4000)), n = puntos.length / 2, az = azar(7), cuantos = limitar(Math.round(mayor.largo / 260), 5, 34), f = [];
       for (let i = 0; i < cuantos; i++) f.push(0, n, (i + az() * 0.8) / cuantos, (i % 3 ? 1 : -1) * (0.9 + 0.2 * az()), 0.6);
-      trazo = { mayor, menor: men ? trazar(men) : null, puntos, flota: new Float32Array(f), t: 0, saliendo: false, seña }; revela = 0; rutaAl = 0; if (!perdido) subirRuta(); sucio = true; despertar();
+      trazo = { mayor, menor: men ? trazar(men) : null, puntos, flota: new Float32Array(f), t: 0, saliendo: false, seña, viva: !!r.viva }; revela = 0; rutaAl = 0; if (!perdido) subirRuta(); sucio = true; despertar();
     },
     // Retrato fijo de una ruta en otro lienzo, con el mismo dibujo. Devuelve dónde quedaron los puntos pedidos.
     foto(destino, { geo, desvio = null, hora = 22, puntos = [], margen = { arriba: 46, derecha: 40, abajo: 26, izquierda: 40 } }) {
@@ -615,6 +615,8 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
     encuadrar(puntos, margen, { ms = 1600, giro = null, cabeceo = null } = {}) { if (!puntos || puntos.length < 2) return; intento = { tipo: "puntos", v: puntos.slice(), margen, giro, cabeceo }; const c = resolver(intento); volar(c, ms); return c; },
     acercar, meta: () => guia?.c ?? vuelo?.meta ?? cam, tacto(dedo) { canvas.style.touchAction = dedo ? "none" : "pan-y"; },
     // La cámara va a donde diga la página, por ejemplo al ritmo de la barra de desplazamiento
+    // La cámara que encuadra unos puntos, sin moverse
+    calcular(puntos, margen, { giro = null, cabeceo = null } = {}) { return resolver({ tipo: "puntos", v: puntos.slice(), margen, giro, cabeceo }); },
     guiar(c, tau = 0.09) { vuelo = null; inercia = [0, 0]; intento = { tipo: "guia", v: c }; guia = { c, tau }; sucio = true; despertar(); },
     // El planeta completo, con México al frente. radio, x, y en px de pantalla
     planeta({ radio, x, y, ms = 0 }) { const f = FOCO * Math.max(W, H), D = RT / Math.sin(Math.atan(radio / f)), c = { x: 2000, y: -9000, ancho: ((D - RT) * W) / f, giro: 0, cabeceo: 0, cx: x - W / 2, cy: y - H / 2 }; intento = { tipo: "libre", v: c }; volar(c, ms); },

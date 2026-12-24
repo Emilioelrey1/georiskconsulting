@@ -16,6 +16,7 @@ y entra a http://localhost:8000
 - `js/consulta.js`, entiende la ruta escrita o dictada, con los 2,470 municipios del país, hace la cuenta y reparte los descansos de la NOM-087.
 - `js/rutero.js`, baja la ruta que se pide y vuelve a trazarla con la red pública. `datos/rutas/` trae 156,512 rutas entre 560 lugares, solo con totales. El riesgo por tramo no viene en ningún archivo.
 - `js/la57.js`, la autopista México–Querétaro con una raya por cada robo registrado y por cada vehículo asegurado robado.
+- `js/plano.js`, el mapa plano de la muestra para empresas.
 - `js/lista.js`, ordena una lista de rutas pegada desde Excel. Nada sale del navegador.
 - `pruebas/lista.test.mjs`, prueba la lectura de listas de Excel con las 26 ciudades de `rutas26.json`. Se corre con `node pruebas/lista.test.mjs`.
 - `datos/`, lo que exporta el modelo. `ruta57.json` trae solo cifras municipales que ya son públicas (Secretariado Ejecutivo y AMIS, 2023 a 2025) y los kilómetros de autopista dentro de cada municipio.
