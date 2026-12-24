@@ -1,25 +1,23 @@
 # GeoRisk
 
-Página de GeoRisk, riesgo de robo a transportista en México por ruta y por hora. Es un sitio estático, sin dependencias ni paso de compilación.
+Página de GeoRisk, riesgo de robo a transportista por ruta y por hora en México, con datos públicos y los errores a la vista.
 
-Para verla en tu computadora corre `python3 -m http.server` en esta carpeta y abre `http://localhost:8000`.
+No necesita compilarse. Para verla en tu computadora, abre una terminal en esta carpeta y corre
 
-| Archivo | Qué hace |
-|---|---|
-| `index.html`, `css/estilo.css` | Textos y diseño |
-| `js/luz.js` | La luz de la página a cada hora |
-| `js/mapa.js` | Mapa 3D de carreteras en WebGL2 |
-| `js/consulta.js` | Entiende la pregunta escrita o dictada y calcula la respuesta |
-| `js/app.js` | Une todo |
-| `datos/mapa.json` | Riesgo por estado y trazo de carreteras |
-| `datos/rutas.json` | 26 ciudades y 325 rutas ya calculadas, de ida y de vuelta |
-| `datos/aciertos.json` | Pronóstico de cada mes y dato oficial |
+    python3 -m http.server 8000
 
-El modelo que genera los datos y el detalle por municipio no están aquí.
+y entra a http://localhost:8000
 
-## Cada mes
+## Qué hay
 
-1. Bajar el dato nuevo del Secretariado Ejecutivo y volver a generar `datos/` con el modelo.
-2. Publicar el pronóstico del mes siguiente antes de que salga el dato oficial, aunque el anterior haya fallado.
+- `index.html` y `css/estilo.css`, el texto y la cara de la página.
+- `js/luz.js`, los cuatro turnos del día. Cada franja horaria del dato público tiene sus colores, sacados de la carretera (asfalto y cinta reflejante, señal preventiva, cal, señal de destino).
+- `js/mapa.js`, el mapa en WebGL2. Cada raya sale de un punto de carretera y su altura es el riesgo por camión que pasa.
+- `js/consulta.js`, entiende la ruta escrita o dictada y hace la cuenta.
+- `js/la57.js`, la autopista México–Querétaro con una raya por cada robo registrado y por cada vehículo asegurado robado.
+- `js/lista.js`, ordena una lista de rutas pegada desde Excel. Nada sale del navegador.
+- `datos/`, lo que exporta el modelo. `ruta57.json` trae solo cifras municipales que ya son públicas (Secretariado Ejecutivo y AMIS, 2023 a 2025) y los kilómetros de autopista dentro de cada municipio.
 
-La tipografía es Overpass, con licencia SIL OFL 1.1.
+El detalle fino por municipio y hora no va en este repositorio.
+
+Las tipografías Overpass y Overpass Mono son libres, con licencia SIL Open Font License.

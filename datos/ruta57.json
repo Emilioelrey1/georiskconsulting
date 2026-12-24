@@ -1,0 +1,15 @@
+{"periodo":"2023 a 2025","tramos":[
+{"n":"Tlalnepantla","e":"Estado de México","km":8.8,"f":[331,350,231],"a":[76,97,91]},
+{"n":"Cuautitlán Izcalli","e":"Estado de México","km":12.9,"f":[193,258,427],"a":[145,170,181]},
+{"n":"Tepotzotlán","e":"Estado de México","km":9.0,"f":[57,93,87],"a":[89,124,104]},
+{"n":"Coyotepec","e":"Estado de México","km":3.7,"f":[48,27,17],"a":null},
+{"n":"Huehuetoca","e":"Estado de México","km":4.8,"f":[85,72,65],"a":[122,109,88]},
+{"n":"Tepeji del Río","e":"Hidalgo","km":24.8,"f":[0,0,1],"a":null},
+{"n":"Soyaniquilpan","e":"Estado de México","km":11.6,"f":[25,37,22],"a":null},
+{"n":"Jilotepec","e":"Estado de México","km":22.0,"f":[102,82,43],"a":null},
+{"n":"Aculco","e":"Estado de México","km":4.1,"f":[21,16,4],"a":null},
+{"n":"Polotitlán","e":"Estado de México","km":19.7,"f":[39,66,38],"a":null},
+{"n":"San Juan del Río","e":"Querétaro","km":32.4,"f":[0,0,0],"a":[95,94,98]},
+{"n":"Pedro Escobedo","e":"Querétaro","km":11.5,"f":[0,0,0],"a":null},
+{"n":"El Marqués","e":"Querétaro","km":20.6,"f":[0,0,0],"a":null},
+{"n":"Querétaro","e":"Querétaro","km":5.6,"f":[0,0,0],"a":[215,176,211]}]}

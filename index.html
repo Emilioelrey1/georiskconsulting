@@ -7,7 +7,7 @@
 <meta name="description" content="Escribe una ruta, una hora y lo que vale la carga. GeoRisk estima el riesgo de robo a transportista en México y dice en pesos si conviene cambiar la hora o la ruta.">
 <meta property="og:title" content="GeoRisk">
 <meta property="og:description" content="Riesgo de robo a transportista por ruta y por hora, con datos públicos y los errores a la vista.">
-<meta name="theme-color" content="#152138">
+<meta name="theme-color" content="#00553d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23006241'/%3E%3Cpath d='M13 26 15.2 6h1.6L19 26z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fuentes/overpass.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/estilo.css">
@@ -20,7 +20,8 @@
 <header class="cabeza">
   <a class="marca" href="#inicio">GeoRisk</a>
   <nav aria-label="Secciones">
-    <a href="#cero">El registro</a>
+    <a href="#la57">La 57</a>
+    <a href="#rutas">Tus rutas</a>
     <a href="#aciertos">Aciertos y errores</a>
     <a href="#empresas">Para empresas</a>
     <a class="boton" href="#contacto">Pedir un piloto</a>
@@ -30,7 +31,7 @@
 <main>
 <section class="escena" id="inicio" aria-labelledby="t-inicio">
   <div class="mando">
-    <h1 id="t-inicio">¿Qué riesgo de robo corre tu camión a las <span class="hora-viva" data-hora>22:00</span>?</h1>
+    <h1 id="t-inicio"><span class="pregunta">¿Qué riesgo de robo corre tu camión a las</span> <span class="gigante"><span class="hora-viva" data-hora>22:00</span><span class="duda">?</span></span></h1>
     <form id="consulta" autocomplete="off">
       <label for="texto">Escribe la ruta, la hora y lo que vale la carga</label>
       <div class="campo">
@@ -40,32 +41,38 @@
       </div>
     </form>
     <p class="aviso" id="aviso" role="status" aria-live="polite"></p>
-    <p class="clave">Luz más alta y más roja, más robos por camión que pasa.</p>
+    <p class="clave">Cada raya es carretera. Entre más alta, más robos por camión que pasa.</p>
     <div class="ejemplos" id="ejemplos" role="group" aria-label="Ejemplos">
       <button type="button">De la Ciudad de México a Guadalajara a las 4 de la mañana con 2 millones</button>
       <button type="button">De Querétaro a Manzanillo a las 10 de la noche con 8 millones</button>
       <button type="button">De Tlalnepantla a Querétaro a las 5 de la mañana con 3 millones</button>
     </div>
   </div>
-  <article class="senal" id="respuesta" hidden aria-labelledby="r-ruta">
-    <header><h2 id="r-ruta" tabindex="-1"></h2><button type="button" id="cerrar" aria-label="Cerrar el resultado">Cerrar</button></header>
-    <p class="cifra" id="r-cifra"></p>
-    <p class="rango" id="r-rango"></p>
-    <ul id="r-consejos"></ul>
-    <dl id="r-cuenta"></dl>
-    <p class="nota" id="r-nota"></p>
+  <article class="respuesta" id="respuesta" hidden aria-labelledby="r-ruta">
+    <div class="senal">
+      <header><h2 id="r-ruta" tabindex="-1"></h2><button type="button" id="cerrar">Cerrar</button></header>
+      <p class="cifra" id="r-cifra"></p>
+      <p class="rango" id="r-rango"></p>
+      <ul id="r-consejos"></ul>
+      <a class="mandar" id="whats" target="_blank" rel="noopener">Mandar por WhatsApp</a>
+    </div>
+    <div class="boleto" id="boleto">
+      <h3>Lo que cuesta este viaje</h3>
+      <dl id="r-cuenta"></dl>
+      <p class="nota" id="r-nota"></p>
+    </div>
   </article>
 </section>
 
 <div class="reloj" id="reloj">
   <div class="reloj-dice"><output data-hora for="hora" aria-live="off">22:00</output><span id="factor"></span></div>
-  <div class="via"><input id="hora" type="range" min="0" max="24" step="0.25" value="22" aria-label="Hora de salida"><div class="marcas" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div></div>
+  <div class="via"><svg id="peine" viewBox="0 0 960 50" preserveAspectRatio="none" aria-hidden="true"></svg><input id="hora" type="range" min="0" max="24" step="0.25" value="22" aria-label="Hora de salida"><div class="marcas" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div></div>
   <button type="button" id="dia">Ver un día completo</button>
 </div>
 
 <section class="escena cero" id="cero" aria-labelledby="t-cero">
   <div class="mando">
-    <h2 id="t-cero">Un mapa hecho solo con denuncias deja esta autopista a oscuras</h2>
+    <h2 id="t-cero">Un mapa hecho solo con denuncias borra esta autopista</h2>
     <p>Entre 2023 y 2025 las aseguradoras contaron 1,359 vehículos pesados robados en el estado de Querétaro, con el tractor y cada remolque por separado. En esos tres años la fiscalía no registró un solo robo a transportista.</p>
     <div class="palanca" role="group" aria-label="Qué datos usa el mapa">
       <button type="button" data-modo="oficial" aria-pressed="false">Solo denuncias</button>
@@ -76,11 +83,41 @@
 </section>
 
 <div class="piso">
+<section id="la57" class="la57" aria-labelledby="t-57">
+  <div class="intro">
+    <h2 id="t-57">La 57, contada<br>vehículo por vehículo</h2>
+    <p>Cada raya es un robo de 2023 a 2025 en los municipios que cruza la autopista México–Querétaro. De un lado, los que quedaron anotados en la fiscalía. Del otro, los vehículos pesados que perdieron las aseguradoras. Conforme bajas, avanzas hacia Querétaro.</p>
+  </div>
+  <div class="tira" id="tira">
+    <div class="cuenta" aria-hidden="true"><p><b id="c-f">0</b> en la fiscalía</p><p><b id="c-a">0</b> en las aseguradoras</p></div>
+    <div class="calzada" id="calzada"></div>
+  </div>
+  <div class="cierre57">
+    <p class="grande">En San Juan del Río y Querétaro las aseguradoras contaron 889 vehículos pesados robados. La fiscalía no anotó un solo robo a transportista.</p>
+    <p>Las dos cuentas no miden lo mismo. La fiscalía anota robos a transportistas con o sin seguro. AMIS cuenta solo vehículos pesados asegurados, con el tractor y cada remolque por separado, y publica nada más los municipios con más robos, por eso hay tramos sin su cifra. Las rayas son de todo el municipio, porque el dato público no dice en qué kilómetro fue.</p>
+    <details><summary>Ver los números por municipio</summary><div class="tabla" id="tabla57" tabindex="0" role="region" aria-label="Robos por municipio en la 57"></div></details>
+  </div>
+</section>
+
+<section id="rutas" class="rutas" aria-labelledby="t-rutas">
+  <div class="lado">
+    <h2 id="t-rutas">Pega tus rutas y ve cuál te cuesta más</h2>
+    <p>Un renglón por ruta, copiado de Excel o escrito como hablas. La cuenta se hace en tu navegador y tu lista no sale de ahí.</p>
+  </div>
+  <form id="f-rutas">
+    <label for="lista">Origen, destino, hora, valor de la carga y viajes al mes</label>
+    <textarea id="lista" rows="6" spellcheck="false" maxlength="20000" placeholder="Puebla a Veracruz, 4 am, 2 millones, 40 viajes"></textarea>
+    <div class="acciones"><button type="submit" class="boton">Ordenar mis rutas</button><button type="button" id="ejemplo-rutas" class="liga">Usar un ejemplo</button></div>
+    <p class="aviso" id="aviso-rutas" role="status" aria-live="polite"></p>
+  </form>
+  <div id="orden" class="orden" hidden></div>
+</section>
+
 <section id="aciertos" aria-labelledby="t-aciertos">
   <div class="dos">
     <div>
-      <h2 id="t-aciertos">Aquí se ve cuándo nos equivocamos</h2>
-      <p>Cada mes calculamos cuántas denuncias de robo a transportista habrá en el país. En los últimos 35 meses fallamos en promedio por 8 %. Repetir el dato del mes anterior habría fallado 9 %, así que en el total nacional la ventaja es chica.</p>
+      <h2 id="t-aciertos">En promedio fallamos por 8 %</h2>
+      <p>Cada mes calculamos cuántas denuncias de robo a transportista habrá en el país, y aquí queda escrito cuánto nos equivocamos en los últimos 35 meses. Repetir el dato del mes anterior habría fallado 9 %, así que en el total nacional la ventaja es chica.</p>
       <p>Lo que GeoRisk agrega es el reparto por estado, por hora y por camión que pasa. Esos 35 meses se rehicieron con los datos de hoy. Desde diciembre de 2026 el pronóstico se publica antes que el dato oficial.</p>
     </div>
     <aside class="placa" aria-labelledby="t-placa">
@@ -97,14 +134,14 @@
   </figure>
 </section>
 
-<section id="empresas" aria-labelledby="t-empresas">
+<section id="empresas" class="empresas" aria-labelledby="t-empresas">
   <h2 id="t-empresas">Qué recibe tu empresa</h2>
   <div class="entregas">
     <div><h3>Piloto en una ruta</h3><p>Durante 60 a 90 días comparamos el mapa con los robos y las alertas que ya tiene tu empresa. Al final ves dónde coincide y dónde no. El precio de lo que sigue se acuerda antes de empezar.</p></div>
     <div><h3>Diagnóstico de tus rutas</h3><p>Un reporte con los municipios y las horas que juntan el riesgo de tus rutas, y desde qué valor de carga se paga un desvío.</p></div>
     <div><h3>Seguimiento mensual</h3><p>El riesgo de tus rutas actualizado con cada dato oficial nuevo, y el error del mes anterior por escrito.</p></div>
   </div>
-  <p class="reserva">El detalle por municipio no se publica aquí. Se entrega con acuerdo de confidencialidad, porque un mapa fino también le sirve a quien roba.</p>
+  <p class="reserva">Aquí solo salen cifras municipales que ya eran públicas. El pronóstico por municipio y por hora se entrega con acuerdo de confidencialidad, porque un mapa fino también le sirve a quien roba.</p>
 </section>
 
 <section id="limites" aria-labelledby="t-limites">
@@ -133,9 +170,14 @@
 </section>
 
 <section id="contacto" class="contacto" aria-labelledby="t-contacto">
-  <h2 id="t-contacto">Dinos una ruta que te preocupe</h2>
-  <p>Escribe el origen, el destino y la hora a la que sale tu camión. Te respondemos con el cálculo de esa ruta y una propuesta de piloto.</p>
-  <p class="correo"><a class="boton grande" id="correo" href="mailto:georisk.latam@gmail.com?subject=Piloto%20GeoRisk">Escribir a georisk.latam@gmail.com</a> <button type="button" id="copiar">Copiar el correo</button></p>
+  <div class="caja">
+    <div class="puerta"><h2 id="t-contacto">¿Qué ruta te preocupa?</h2></div>
+    <div class="puerta">
+      <p>Dinos de dónde sale, a dónde va y a qué hora. Te respondemos con el cálculo de esa ruta y una propuesta de piloto.</p>
+      <p class="correo"><a id="correo" href="mailto:georisk.latam@gmail.com?subject=Piloto%20GeoRisk">georisk.latam@gmail.com</a></p>
+      <button type="button" id="copiar">Copiar el correo</button>
+    </div>
+  </div>
 </section>
 <footer><p>GeoRisk, México. Esta página no usa rastreadores. La cuenta se hace en tu navegador y tu consulta solo queda en el enlace, para que puedas compartirla. El dictado lo procesa el servicio de voz del navegador.</p></footer>
 </div>

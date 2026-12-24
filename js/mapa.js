@@ -10,7 +10,7 @@
 //   encuadrar(puntos, margen, { ms, giro, cabeceo })
 //   altura(idEstado)                altura actual de la cortina, para poner etiquetas en su cima
 //   cuadro(ms)                      dibuja un solo cuadro aunque esté en pausa
-import { luz, factorHora, SENAL, RIESGO_BAJO, RIESGO_ALTO } from "./luz.js";
+import { luz, factorHora } from "./luz.js";
 
 const RAD = Math.PI / 180, FOCO = 1.9, ANCHO_PAIS = 31000, GIRO_MAX = 30, POR_TRAMO = 14, ESCALA_PAIS = ANCHO_PAIS / 1440;
 const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -50,7 +50,7 @@ layout(location=0) in vec4 aAB; layout(location=1) in vec4 aTS; layout(location=
 
 // Fondo, a pantalla completa
 const MAR_V = `${COMUN} void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`;
-const AGUA = `uniform vec3 uMar, uLejos; vec3 agua() { return mix(uMar, uLejos, smoothstep(.25, 1.15, gl_FragCoord.y / uTam.y) * .8) + trama(gl_FragCoord.xy); }`;
+const AGUA = `uniform vec3 uMar; vec3 agua() { return uMar; }`;
 const MAR_F = `${COMUN}${TRAMA}${AGUA} out vec4 o; void main() { o = vec4(agua(), 1.); }`;
 
 // Tierra y cantos de la losa
@@ -58,9 +58,7 @@ const TIERRA_V = `${COMUN}${PROY} layout(location=0) in vec4 aP; uniform float u
 void main() { vM = aP.xy; vN = aP.w; gl_Position = aClip(proy(vec3(aP.xy, aP.z * uCanto))); }`;
 const TIERRA_F = `${COMUN}${TRAMA} in vec2 vM; in float vN; out vec4 o; uniform vec3 uCol, uSolCol; uniform vec2 uSol;
 void main() {
-  float e = clamp(vM.x / 14000. * uSol.x, -1., 1.);
-  vec3 c = uCol * (1. + .05 * vN); c = mix(c, uSolCol, uSol.y * smoothstep(-.6, 1., e));
-  c *= 1. + .035 * clamp(vM.y / 9000., -1., 1.);
+  vec3 c = uCol; if (uSol.y > 9.) c = uSolCol;
   o = vec4(c + trama(gl_FragCoord.xy), 1.);
 }`;
 
@@ -97,45 +95,23 @@ void main() {
   o = vec4(c * a, a);
 }`;
 
-// Cortinas. Cada tramo es una lámina vertical con un poco de cuerpo, integrada a lo ancho y a lo alto en forma cerrada:
-// así no desaparece cuando se ve de canto y las uniones entre tramos suman exactamente uno.
-const CORT_V = `${COMUN}${PROY}${RIESGO}${ATRIB}
-uniform float uGrueso, uAlza, uAclara;
-out vec2 vP; flat out vec4 vG; flat out vec4 vM; flat out vec4 vR; flat out vec2 vI;
+// Trazos. Cada punto de carretera levanta una raya vertical, tan alta como su riesgo. Sin brillo ni degradado:
+// una raya con un filo del color del suelo para que se distinga de la de atrás, como en un grabado.
+const TRAZO_V = `${COMUN}${PROY}${RIESGO}
+layout(location=0) in vec4 aP; // x, y, estado, recorrido
+uniform float uAncho, uFilo, uAlza, uRevela; out float vX; flat out vec3 vC; flat out float vW; out float vY;
 void main() {
-  vec4 ab = aAB, ts = aTS, es = aE; vec2 fin = aFin;
-  gl_Position = vec4(2., 2., 2., 1.);
-  float rA = ries(ivec2(es.xy)), rB = ries(ivec2(es.zw));
-  float zA = min(rA, uTope) * uKz * uAlza, zB = min(rB, uTope) * uKz * uAlza;
-  vec3 a0 = proy(vec3(ab.xy, 0.)), b0 = proy(vec3(ab.zw, 0.)), a1 = proy(vec3(ab.xy, zA)), b1 = proy(vec3(ab.zw, zB));
-  if (min(min(a0.z, b0.z), min(a1.z, b1.z)) < uD * .15) return;
-  vec2 u = a1.xy - a0.xy + b1.xy - b0.xy; float lu = length(u); if (lu < 1.) return;
-  u /= lu; vec2 n = vec2(u.y, -u.x), d = b0.xy - a0.xy; float da = dot(d, n), db = dot(d, u);
-  float hA = max(length(a1.xy - a0.xy), .5), hB = max(length(b1.xy - b0.xy), .5), len = length(d);
-  float s = da < 0. ? -1. : 1.; n *= s; da = max(abs(da), .2);
-  float w = uGrueso, pad = w + .5, ex = min(abs(db) / da * pad, abs(db)) + 1.5;
-  bool der = (gl_VertexID & 1) == 1, arr = gl_VertexID > 1;
-  float x = der ? da + pad : -pad, y = (der ? db : 0.) + (arr ? (der ? hB : hA) + ex : -ex);
-  vP = vec2(x, y); vG = vec4(da, db, hA, hB);
-  float ca = clamp(da / max(len, .2), 0., 1.);
-  vM = vec4(w, max(len, .2) / da * mix(.055, 1., ca) / (1. + uAclara * ts.w * (1.3 - ts.x)), ts.x, ts.y); vR = vec4(tono(rA), tono(rB), fin); vI = vec2(gl_InstanceID * 7 % 61, gl_InstanceID * 13 % 53);
-  gl_Position = vec4((a0.xy + n * x + u * y) * 2. / uTam, 0., 1.);
+  float r = uRies[int(aP.z)] * uFactor, h = min(r, uTope) * uKz * uAlza * smoothstep(0., .02, uRevela - aP.w);
+  vec3 a = proy(vec3(aP.xy, 0.)), b = proy(vec3(aP.xy, h)); vec2 u = b.xy - a.xy; float l = length(u);
+  gl_Position = vec4(2., 2., 2., 1.); if (a.z < uD * .15 || l < 1.2) return; u /= l;
+  float w = uAncho * clamp(uD / a.z, .7, 1.4), m = w + uFilo + 1., x = (gl_VertexID & 1) == 0 ? -m : m, y = gl_VertexID < 2 ? 0. : l + uFilo;
+  vX = x; vY = y - l; vW = w; vC = mix(uBajo, uAlto, step(26., r));
+  gl_Position = vec4((a.xy + vec2(u.y, -u.x) * x + u * y) * 2. / uTam, 0., 1.);
 }`;
-const CORT_F = `${COMUN}${TRAMA} in vec2 vP; flat in vec4 vG; flat in vec4 vM; flat in vec4 vR; flat in vec2 vI; out vec4 o;
-uniform vec3 uBajo, uAlto; uniform vec4 uFuerza; // densidad menor, densidad mayor, opacidad máxima, cuánto tapa
-uniform float uRevela, uCaida;
-float S(float x) { float u = clamp(x / vM.x * .5 + .5, 0., 1.); return u * u * (3. - 2. * u); }
-float F(float h) { return 1. - pow(1. - clamp(h, 0., 1.), uCaida + 1.); }
+const TRAZO_F = `${COMUN} in float vX; flat in vec3 vC; flat in float vW; in float vY; out vec4 o; uniform vec3 uFondo; uniform float uAl, uFilo;
 void main() {
-  float a = vP.x, b = vP.y, da = vG.x;
-  float c = (S(a) - S(a - da)) * vM.y;
-  float s0 = clamp((a - vM.x * .6) / da, 0., 1.), s1 = clamp((a + vM.x * .6) / da, 0., 1.), sm = .5 * (s0 + s1), H = mix(vG.z, vG.w, sm);
-  float h0 = (b - s1 * vG.y) / H, h1 = (b - s0 * vG.y) / H, hm = .5 * (h0 + h1), m = max(.5 * abs(h1 - h0), .6 / H);
-  float f = (F(hm + m) - F(hm - m)) / (2. * m * (uCaida + 1.));
-  float D = c * f * mix(uFuerza.x, uFuerza.y, vM.z) * mix(vR.z, vR.w, sm) * smoothstep(0., .02, uRevela - vM.w);
-  float al = max(0., uFuerza.z * (1. - exp(-D)) - .01); if (al < .001) discard;
-  vec3 col = mix(uBajo, uAlto, mix(vR.x, vR.y, sm));
-  o = vec4(col * al, al * uFuerza.w) + trama(gl_FragCoord.xy + vI); // con muchas capas tenues, el redondeo a 8 bits ensuciaría el color
+  float d = max(abs(vX) - vW * .5, vY), c = clamp(.5 - d, 0., 1.), f = clamp(uFilo + .5 - d, 0., 1.) * .9;
+  float a = max(c, f) * uAl; o = vec4(mix(uFondo, vC, c) * a, a);
 }`;
 
 // Luces de los camiones. El recorrido está en una textura con puntos a paso fijo.
@@ -321,7 +297,8 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
 
   const quieto = matchMedia("(prefers-reduced-motion: reduce)");
   const tierra = mallaTierra(datos.contorno), costa = lineas(datos.contorno), borde = linderos(datos.estadosPol, datos.contorno);
-  const { cintas, cortinas, cadenas } = prepararRed(datos.red), flota = camiones(cadenas, 1500);
+  const { cintas, cadenas } = prepararRed(datos.red), flota = camiones(cadenas, 900);
+  const palos = (() => { const o = []; for (const [e, , p] of datos.red) { const m = remuestrear(p, 185); for (let i = 0; i < m.length; i += 2) o.push([m[i], m[i + 1], e, 0]); } return new Float32Array(o.sort((a, b) => b[1] - a[1]).flat()); })();
   const contorno = datos.contorno[0];
 
   // Estado de cada punto de una ruta, por la carretera más cercana
@@ -341,14 +318,14 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
   let cam = { x: 0, y: -400, ancho: ANCHO_PAIS, giro: 0, cabeceo: 45 }, vuelo = null, intento = { tipo: "nombre", v: "pais", margen: null };
   let giroMano = 0, cabMano = 0, giroVer = 0, cabVer = 0, inercia = 0, arrastre = null, deriva = 0, tDeriva = 0;
   let trazo = null, foco = 0, revela = 0, rutaAl = 0, firma = "";
-  let paleta = luz(22), factor = factorHora(22, datos.franja);
+  let paleta = luz(22), paletaDe = paleta, tPal = 1, factor = factorHora(22, datos.franja);
 
   /* cámara */
   // Vista: todo lo que hace falta para proyectar, en px de pantalla
   const vista = (c) => { const g = c.giro * RAD, i = c.cabeceo * RAD, f = FOCO * Math.max(W, H); return { x: c.x, y: c.y, rx: Math.cos(g), ry: -Math.sin(g), fx: Math.sin(g), fy: Math.cos(g), s: Math.sin(i), c: Math.cos(i), f, d: (c.ancho * f) / W }; };
   const pasa = (v, x, y, z) => { const dx = x - v.x, dy = y - v.y, q = dx * v.fx + dy * v.fy, w = v.d + q * v.s - z * v.c; return [W / 2 + (v.f * (dx * v.rx + dy * v.ry)) / w, H / 2 - (v.f * (q * v.c + z * v.s)) / w, w]; };
   // Altura de la cortina por unidad de riesgo. Crece menos que el acercamiento para que de cerca no tape el paisaje.
-  const kz = (ancho) => { const px = 1.62 * Math.pow((W / ancho) * ESCALA_PAIS, 0.2) * limitar(Math.min(W, H * 1.4) / 1200, 0.74, 1.15); return (px * ancho) / W / 0.74; };
+  const kz = (ancho) => { const px = 1.9 * Math.pow((W / ancho) * ESCALA_PAIS, 0.2) * limitar(Math.min(W, H * 1.4) / 1200, 0.74, 1.15); return (px * ancho) / W / 0.74; };
   const vistaViva = () => vista({ ...cam, giro: cam.giro + giroVer + deriva, cabeceo: limitar(cam.cabeceo + cabVer, 0, 66) });
 
   function ajustar(pts, margen, giro, cabeceo, alto = 0) {
@@ -405,15 +382,15 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
     forma.por.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, tot * 4, o * 4); if (forma.inst) gl.vertexAttribDivisor(i, 1); o += n; });
     gl.bindVertexArray(null); return { vao, vbo, n: datosB.length / tot };
   }
-  const TRAMO = { por: [4, 4, 4, 2], inst: true }, SUELO = { por: [4] }, LUZ = { por: [4, 1], inst: true };
+  const TRAMO = { por: [4, 4, 4, 2], inst: true }, SUELO = { por: [4] }, LUZ = { por: [4, 1], inst: true }, PALO = { por: [4], inst: true };
   const soltar = (b) => { if (b) { gl.deleteVertexArray(b.vao); gl.deleteBuffer(b.vbo); } };
   function textura(p) {
     const n = p.length / 2, h = Math.max(1, Math.ceil(n / 256)), f = new Float32Array(256 * h * 2); f.set(p); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 256, h, 0, gl.RG, gl.FLOAT, f);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t;
   }
   function montar() {
-    P = { mar: programa(MAR_V, MAR_F), tierra: programa(TIERRA_V, TIERRA_F), cinta: programa(CINTA_V, CINTA_F), cort: programa(CORT_V, CORT_F), luces: programa(LUCES_V, LUCES_F) };
-    B = { vacio: gl.createVertexArray(), tapa: bufer(tierra.tapa, SUELO), canto: bufer(tierra.canto, SUELO), costa: bufer(costa, TRAMO), borde: bufer(borde, TRAMO), cintas: bufer(cintas, TRAMO), cortinas: bufer(cortinas, TRAMO), flota: bufer(flota.luces, LUZ) };
+    P = { mar: programa(MAR_V, MAR_F), tierra: programa(TIERRA_V, TIERRA_F), cinta: programa(CINTA_V, CINTA_F), trazo: programa(TRAZO_V, TRAZO_F), luces: programa(LUCES_V, LUCES_F) };
+    B = { vacio: gl.createVertexArray(), tapa: bufer(tierra.tapa, SUELO), canto: bufer(tierra.canto, SUELO), costa: bufer(costa, TRAMO), borde: bufer(borde, TRAMO), cintas: bufer(cintas, TRAMO), palos: bufer(palos, PALO), flota: bufer(flota.luces, LUZ) };
     T = { red: textura(flota.puntos) }; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); if (trazo) subirRuta();
   }
 
@@ -427,13 +404,15 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
       }
       s += L;
     }
-    return { tramos: new Float32Array(o), largo: tot };
+    const q = remuestrear(geo, Math.max(28, tot / 420)), pq = []; let ds = 0, es = estadoEn(q[0], q[1], 15);
+    for (let i = 0; i < q.length; i += 2) { es = estadoEn(q[i], q[i + 1], es); pq.push([q[i], q[i + 1], es, i / q.length]); }
+    return { tramos: new Float32Array(o), palos: new Float32Array(pq.sort((a, b) => b[1] - a[1]).flat()), largo: tot };
   }
   function subirRuta() {
-    for (const k of ["mayor", "menor"]) if (trazo[k]) trazo[k].b = bufer(trazo[k].tramos, TRAMO);
+    for (const k of ["mayor", "menor"]) if (trazo[k]) { trazo[k].b = bufer(trazo[k].tramos, TRAMO); trazo[k].p = bufer(trazo[k].palos, PALO); }
     trazo.tex = textura(trazo.puntos); trazo.luces = bufer(trazo.flota, LUZ);
   }
-  function bajarRuta() { if (!trazo) return; soltar(trazo.mayor.b); soltar(trazo.menor?.b); soltar(trazo.luces); if (trazo.tex) gl.deleteTexture(trazo.tex); trazo = null; }
+  function bajarRuta() { if (!trazo) return; for (const q of [trazo.mayor, trazo.menor]) if (q) { soltar(q.b); soltar(q.p); } soltar(trazo.luces); if (trazo.tex) gl.deleteTexture(trazo.tex); trazo = null; }
 
   /* dibujo */
   let V, uso;
@@ -450,52 +429,27 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
   }
 
   function dibujar() {
-    V = vistaViva(); const L = paleta, noche = L.noche, dia = 1 - noche, cerca = Math.max(0.66, Math.pow((W / cam.ancho) * ESCALA_PAIS, 0.52)), k = kz(cam.ancho);
-    const alba = Math.exp(-(((horaVer - 6.8) / 1.5) ** 2)), ocaso = Math.exp(-(((horaVer - 18.2) / 1.4) ** 2)), brilla = Math.max(noche, alba, ocaso); // de día la cortina es tinta, con poca luz es luz
-    const suelo = N3(L.suelo).map((v) => v * (1 - 0.13 * ocaso * (1 - noche) - 0.06 * alba * (1 - noche))), mar = N3(L.mar), vecino = N3(L.vecino), via = N3(L.carretera).map((v) => v * (1 - 0.2 * Math.max(alba, ocaso) * (1 - noche)));
-    const bajo = N3(mezcla3(mezcla3([238, 142, 22], RIESGO_BAJO, brilla), [255, 200, 92], Math.max(alba, ocaso) * (1 - noche))), alto = N3(mezcla3([214, 34, 26], RIESGO_ALTO, brilla));
-    const resto = mezcla(1, 0.35, foco), canto = (170 * k) / 40;
+    V = vistaViva(); const c = (n) => N3(mezcla3(paletaDe[n], paleta[n], suave(tPal))), cerca = Math.max(0.66, Math.pow((W / cam.ancho) * ESCALA_PAIS, 0.52)), k = kz(cam.ancho);
+    const suelo = c("suelo"), mar = c("mar"), via = c("carretera"), linea = c("linea"), bajo = c("bajo"), alto = c("alto"), canto = (190 * k) / 40, atras = foco * 0.72;
     gl.viewport(0, 0, canvas.width, canvas.height);
-
-    usar(P.mar); u3("uMar", mar); u3("uLejos", vecino); gl.bindVertexArray(B.vacio); gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    // Sombra de la losa sobre el mar y su filo inferior
-    const cantoCol = mezcla3(mezcla3(suelo, [0, 0, 0], 0.34), mar, 0.25), pxu = W / cam.ancho;
-    usar(P.cinta); u3("uBajo", bajo); u3("uAlto", alto); u1("uKz", k);
-    u3("uMar", mar); u3("uLejos", vecino); gl.blendEquation(gl.MIN); cinta(B.costa, { ancho: 2.8 * canto * pxu, z: -canto * 2.4, color: mar, halo: -mezcla(0.24, 0.42, noche) }); gl.blendEquation(gl.FUNC_ADD);
-    cinta(B.costa, { ancho: 0.6, z: -canto, color: cantoCol });
-
-    usar(P.tierra); u1("uCanto", canto); u3("uCol", cantoCol); u3("uSolCol", N3([255, 196, 150])); gl.uniform2f(uso.uSol, alba > ocaso ? 1 : -1, 0.12 * Math.max(alba, ocaso)); gl.bindVertexArray(B.canto.vao); gl.drawArrays(gl.TRIANGLES, 0, B.canto.n);
-    u3("uCol", suelo); gl.uniform2f(uso.uSol, alba > ocaso ? 1 : -1, 0.2 * Math.max(alba, ocaso)); gl.bindVertexArray(B.tapa.vao); gl.drawArrays(gl.TRIANGLES, 0, B.tapa.n);
-
-    usar(P.cinta); u3("uBajo", bajo); u3("uAlto", alto); u1("uKz", k);
-    cinta(B.borde, { ancho: 0.5, color: mezcla3(suelo, noche > 0.5 ? [1, 1, 1] : [0, 0, 0], 0.5), al: mezcla(0.2, 0.16, noche) });
-    cinta(B.costa, { ancho: 0.7, color: mezcla3(suelo, [1, 1, 1], mezcla(0.55, 0.22, noche)) });
-    // Luz que la cortina deja en el suelo
-    if (noche > 0.02) cinta(B.cintas, { ancho: 2.5 * cerca, porTrafico: 9 * cerca, color: suelo, tinte: 1, halo: 0.1 * noche * resto * subida });
-    cinta(B.cintas, { ancho: 0.32 * cerca, porTrafico: 1.35 * cerca, minimo: 0.5, color: mezcla3(suelo, via, mezcla(1, 0.4, foco)), tinte: mezcla(0.25, 0.5, noche) * resto, eje: 0.55, ejeCol: suelo });
-
-    const fuerza = (a, b, tope) => gl.uniform4f(uso.uFuerza, a, b, tope, mezcla(1, 0.72, brilla));
-    const preparar = (alza) => { usar(P.cort); u3("uBajo", bajo); u3("uAlto", alto); u1("uKz", k * subida); u1("uTope", 90); u1("uAlza", alza); u1("uCaida", mezcla(1.9, 2.1, noche)); u1("uGrueso", limitar(1.1 + 0.9 * cerca, 1.6, 6) * dpr); u1("uRevela", 9); u1("uAclara", alza > 1 ? 0 : 0.34 * limitar(cam.ancho / 16000, 0.35, 1)); };
-    preparar(1); fuerza(mezcla(0.3, 0.24, noche) * resto, mezcla(1.5, 2.1, noche) * resto, mezcla(0.85, 0.8, noche)); tramos(B.cortinas);
-
-    const lucesDe = (b, tex, { n, color, al, radio, carril }) => { usar(P.luces); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(uso.uCam, 0); u1("uPasos", pasos); u1("uCarril", carril * dpr); u1("uRadio", radio * dpr); u1("uParte", n); u4("uColor", color, al); u1("uTapa", mezcla(1, 0.9, noche)); tramos(b); };
-    const conLuces = !quieto.matches, lz = N3(L.luces);
-    if (conLuces) lucesDe(B.flota, T.red, { n: W < 700 ? 750 : 1500, color: lz, al: mezcla(0.5, 0.95, noche) * mezcla(1, 0.3, foco), radio: limitar(0.56 * Math.pow(cerca, 0.8), 0.55, 2.2), carril: 0.55 * cerca });
-
+    usar(P.mar); u3("uMar", mar); gl.bindVertexArray(B.vacio); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    usar(P.tierra); u1("uCanto", canto); u3("uCol", linea); u3("uSolCol", linea); gl.uniform2f(uso.uSol, 0, 0); gl.bindVertexArray(B.canto.vao); gl.drawArrays(gl.TRIANGLES, 0, B.canto.n);
+    u3("uCol", suelo); gl.bindVertexArray(B.tapa.vao); gl.drawArrays(gl.TRIANGLES, 0, B.tapa.n);
+    usar(P.cinta); u3("uBajo", bajo); u3("uAlto", alto); u1("uKz", k); u3("uMar", mar);
+    cinta(B.borde, { ancho: 0.45, color: linea, al: 0.38 }); cinta(B.costa, { ancho: 0.75, color: linea });
+    cinta(B.cintas, { ancho: 0.28 * cerca, porTrafico: 1.15 * cerca, minimo: 0.45, color: mezcla3(via, suelo, atras * 0.7) });
+    const conLuces = !quieto.matches;
+    const lucesDe = (b, tex, { n, color, al, radio, carril }) => { usar(P.luces); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(uso.uCam, 0); u1("uPasos", pasos); u1("uCarril", carril * dpr); u1("uRadio", radio * dpr); u1("uParte", n); u4("uColor", color, al); u1("uTapa", 1); tramos(b); };
+    if (conLuces) lucesDe(B.flota, T.red, { n: W < 700 ? 400 : 900, color: c("luces"), al: 0.9 * (1 - atras), radio: limitar(0.5 * Math.pow(cerca, 0.8), 0.5, 1.9), carril: 0.5 * cerca });
+    const palosDe = (b, { ancho, alza = 1, al = 1, hasta = 9, filo = 0.8, a = bajo, z = alto }) => { usar(P.trazo); u3("uBajo", a); u3("uAlto", z); u1("uKz", k * subida); u1("uTope", 90); u1("uAlza", alza); u1("uAncho", ancho * dpr); u1("uFilo", filo * dpr); u1("uRevela", hasta); u1("uAl", al); u3("uFondo", suelo); tramos(b); };
+    palosDe(B.palos, { ancho: limitar(1.5 * Math.pow(cerca, 0.5), 1.35, 2.2), a: mezcla3(bajo, suelo, atras), z: mezcla3(alto, suelo, atras) });
     if (trazo && rutaAl > 0.003) {
-      const blanco = [0.97, 0.98, 1], senal = N3(SENAL), claro = mezcla3(senal, blanco, noche), ancho = limitar(1.55 * Math.pow(cerca, 0.75), 1.7, 5), r = revela * 1.03;
-      const cintasDe = (f) => { usar(P.cinta); u3("uBajo", bajo); u3("uAlto", alto); u1("uKz", k); f(); }, filo = mezcla3([1, 1, 1], suelo, noche), men = ancho * 0.52, colMen = mezcla3(claro, suelo, mezcla(0.3, 0.38, noche));
-      cintasDe(() => {
-        if (trazo.menor) cinta(trazo.menor.b, { ancho: men + 1.1, color: filo, al: 0.85 * rutaAl, hasta: r });
-        cinta(trazo.mayor.b, { ancho: ancho * 5, color: claro, halo: mezcla(0.08, 0.2, noche) * rutaAl, hasta: r }); cinta(trazo.mayor.b, { ancho: ancho + 1.5, color: filo, al: 0.95 * rutaAl, hasta: r });
-      });
-      preparar(1.35 * mezcla(0.6, 1, rutaAl)); u1("uRevela", r);
-      if (trazo.menor) { fuerza(0, 0.55 * rutaAl, 0.7); tramos(trazo.menor.b); }
-      fuerza(0, 2.3 * rutaAl, mezcla(0.88, 0.9, noche)); tramos(trazo.mayor.b);
-      // La cinta va encima de su cortina para que el trazo nunca se pierda
-      cintasDe(() => { if (trazo.menor) cinta(trazo.menor.b, { ancho: men, color: colMen, al: rutaAl, hasta: r }); cinta(trazo.mayor.b, { ancho, color: claro, al: rutaAl, hasta: r }); });
-      if (conLuces) lucesDe(trazo.luces, trazo.tex, { n: 999, color: noche > 0.5 ? mezcla3([1, 1, 1], bajo, 0.25) : [1, 1, 1], al: rutaAl * suave(limitar(revela * 2 - 1, 0, 1)), radio: ancho * mezcla(0.5, 1.15, noche), carril: 0 });
+      const col = c("ruta"), ancho = limitar(1.7 * Math.pow(cerca, 0.75), 1.9, 5), r = revela * 1.03, men = ancho * 0.5;
+      palosDe(trazo.mayor.p, { ancho: limitar(1.5 * Math.pow(cerca, 0.5), 1.5, 2.6), alza: 1.3, al: rutaAl, hasta: r, filo: 1 });
+      usar(P.cinta); u3("uBajo", bajo); u3("uAlto", alto); u1("uKz", k); u3("uMar", mar);
+      if (trazo.menor) { cinta(trazo.menor.b, { ancho: men + 1.2, color: suelo, al: rutaAl, hasta: r }); cinta(trazo.menor.b, { ancho: men, color: mezcla3(col, suelo, 0.35), al: rutaAl, hasta: r }); }
+      cinta(trazo.mayor.b, { ancho: ancho + 1.6, color: suelo, al: rutaAl, hasta: r }); cinta(trazo.mayor.b, { ancho, color: col, al: rutaAl, hasta: r });
+      if (conLuces) lucesDe(trazo.luces, trazo.tex, { n: 999, color: suelo, al: rutaAl * suave(limitar(revela * 2 - 1, 0, 1)), radio: ancho * 0.42, carril: 0 });
     }
     gl.bindVertexArray(null);
   }
@@ -503,10 +457,9 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
   /* reloj */
   function avanzar(dt) {
     const q = quieto.matches, s = dt / 1000; let sigue = !q;
-    if (horaVer !== horaMeta) {
-      let d = ((((horaMeta - horaVer) % 24) + 36) % 24) - 12; const u = q ? 1 : 1 - Math.exp(-s / 0.24);
-      if (Math.abs(d) < 0.004 || u === 1) horaVer = horaMeta; else horaVer = (horaVer + d * u + 24) % 24; paleta = luz(horaVer); factor = factorHora(horaVer, datos.franja); sigue = true;
-    }
+    horaVer = horaMeta; const nueva = luz(horaMeta); if (nueva !== paleta) { paletaDe = tPal < 1 ? Object.fromEntries(Object.keys(nueva).map((n) => [n, mezcla3(paletaDe[n], paleta[n], suave(tPal))])) : paleta; paleta = nueva; tPal = q ? 1 : 0; sigue = true; }
+    if (tPal < 1) { tPal = q ? 1 : Math.min(1, tPal + dt / 240); sigue = true; }
+    const fm = factorHora(horaMeta, datos.franja); if (factor !== fm) { const u = q ? 1 : 1 - Math.exp(-s / 0.18); factor = Math.abs(fm - factor) < 0.004 || u === 1 ? fm : factor + (fm - factor) * u; sigue = true; }
     if (tModo < 1) { tModo = q ? 1 : Math.min(1, tModo + dt / 1100); const u = suaveLargo(tModo); for (let i = 1; i < 33; i++) ries[i] = mezcla(riesDe[i], riesA[i], u); sigue = true; }
     if (subida < 1) { reloj += dt; subida = q ? 1 : cuerda(limitar((reloj - 150) / 1500, 0, 1)); sigue = true; }
     if (vuelo) {
@@ -556,7 +509,7 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
   const oyentes = [
     [canvas, "pointerdown", baja], [canvas, "pointermove", mueve], [canvas, "pointerup", sube], [canvas, "pointercancel", sube],
     [canvas, "webglcontextlost", (e) => { e.preventDefault(); perdido = true; dormir(); }],
-    [canvas, "webglcontextrestored", () => { perdido = false; if (trazo) for (const k of ["mayor", "menor"]) if (trazo[k]) trazo[k].b = null; montar(); sucio = true; despertar(); }],
+    [canvas, "webglcontextrestored", () => { perdido = false; if (trazo) for (const k of ["mayor", "menor"]) if (trazo[k]) trazo[k].b = trazo[k].p = null; montar(); sucio = true; despertar(); }],
     [document, "visibilitychange", () => (document.hidden ? dormir() : despertar())],
     [quieto, "change", () => { sucio = true; despertar(); }],
   ];
@@ -566,7 +519,7 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
   montar(); medir(); cam = resolver(intento); mirador.observe(canvas); regla.observe(canvas); despertar();
 
   return {
-    hora(h, { suave: s = true } = {}) { horaMeta = ((h % 24) + 24) % 24; if (!s) { horaVer = horaMeta; paleta = luz(horaVer); factor = factorHora(horaVer, datos.franja); } sucio = true; despertar(); },
+    hora(h, { suave: s = true } = {}) { horaMeta = ((h % 24) + 24) % 24; if (!s) { horaVer = horaMeta; paleta = paletaDe = luz(horaVer); tPal = 1; factor = factorHora(horaVer, datos.franja); } sucio = true; despertar(); },
     modo(m) { if (m === modoActual || (m !== "corregido" && m !== "oficial")) return; modoActual = m; riesDe.set(ries); llenar(riesA, m); tModo = 0; sucio = true; despertar(); },
     ruta(r) {
       if (!r || !r.geo || r.geo.length < 4) { if (trazo) trazo.saliendo = true; sucio = true; despertar(); return; }
