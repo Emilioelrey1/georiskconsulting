@@ -34,7 +34,7 @@
     <form id="consulta" autocomplete="off">
       <label for="texto">Escribe la ruta, la hora y lo que vale la carga</label>
       <div class="campo">
-        <input id="texto" name="q" type="text" enterkeyhint="go" maxlength="200" placeholder="De Puebla a Veracruz, 4 am, 2 millones">
+        <input id="texto" type="text" enterkeyhint="go" maxlength="200" placeholder="De Puebla a Veracruz, 4 am, 2 millones">
         <button type="button" id="dictar" class="dictar" hidden aria-pressed="false" aria-label="Dictar la ruta"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-12 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <button type="submit" class="boton">Calcular</button>
       </div>
@@ -100,8 +100,8 @@
 <section id="empresas" aria-labelledby="t-empresas">
   <h2 id="t-empresas">Qué recibe tu empresa</h2>
   <div class="entregas">
-    <div><h3>Piloto en una ruta</h3><p>Durante 60 a 90 días comparamos el mapa con los robos y las alertas que ya tiene tu empresa. Al final sabes en qué zonas y horas acierta y en cuáles no. El precio de lo que sigue se acuerda antes de empezar.</p></div>
-    <div><h3>Diagnóstico de tus rutas</h3><p>Un reporte con los municipios y las horas que juntan el riesgo de tus rutas, dónde rinde más la custodia y desde qué valor de carga se paga un desvío.</p></div>
+    <div><h3>Piloto en una ruta</h3><p>Durante 60 a 90 días comparamos el mapa con los robos y las alertas que ya tiene tu empresa. Al final ves dónde coincide y dónde no. El precio de lo que sigue se acuerda antes de empezar.</p></div>
+    <div><h3>Diagnóstico de tus rutas</h3><p>Un reporte con los municipios y las horas que juntan el riesgo de tus rutas, y desde qué valor de carga se paga un desvío.</p></div>
     <div><h3>Seguimiento mensual</h3><p>El riesgo de tus rutas actualizado con cada dato oficial nuevo, y el error del mes anterior por escrito.</p></div>
   </div>
   <p class="reserva">El detalle por municipio no se publica aquí. Se entrega con acuerdo de confidencialidad, porque un mapa fino también le sirve a quien roba.</p>
@@ -117,7 +117,7 @@
     <div><dt>Otros peligros del camino</dt><dd>No mide extorsión, secuestro, bloqueos ni accidentes. Tampoco revisa cierres ni límites de peso.</dd></div>
   </dl>
   <details class="metodo"><summary>Cómo se calcula y de dónde salen los datos</summary>
-    <p>El modelo pronostica las denuncias de cada municipio, corrige los estados que casi no registran con los vehículos pesados asegurados que se robaron, divide entre los camiones que pasan y ajusta por la hora. Donde el registro es malo, ningún municipio baja del promedio que dan las aseguradoras para su estado.</p>
+    <p>El modelo pronostica las denuncias de cada municipio, corrige los estados que casi no registran con los vehículos pesados asegurados que se robaron, divide entre los camiones que pasan y ajusta por la hora. Donde el registro es malo, ningún municipio baja del promedio que dan las aseguradoras para su estado. AMIS junta a 17 estados, entre ellos Guerrero y Zacatecas, en un solo renglón. Ahí usamos el promedio del grupo, que puede quedarse corto, y no proponemos desvíos por esos caminos.</p>
     <p>En los diez estados que publica Overhaul para el tercer trimestre de 2026, las denuncias reparten 39 % de los robos en el estado equivocado. Con el dato de las aseguradoras baja a 10 %.</p>
     <p>La cuenta usa diésel a 26.99 pesos por litro, 2.3 kilómetros por litro, 302 pesos por hora de camión y casetas de cinco ejes, en su mayoría estimadas. El rendimiento y las velocidades son supuestos y se cambian por los de cada flota.</p>
     <ul>

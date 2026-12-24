@@ -43,13 +43,13 @@ function pintar(mover = true) {
   if (A.horas < 12 && r.ahorroHora > 0 && Math.abs(r.mejorHora - q.hora) >= 1 && r.unoEnMejor > 1.15 * A.unoEn) li.push(`Salir a las ${hh(r.mejorHora)} lo baja a 1 de cada ${redondo(r.unoEnMejor)}. <button type="button" data-ir="${r.mejorHora}">Probar esa hora</button>`);
   else if (A.horas < 12) li.push("Ya estás en una de las mejores horas para salir.");
   else li.push("El viaje pasa de 12 horas y el cálculo no incluye descansos, así que no proponemos hora de salida.");
-  const caseta = r.ahorroCasetas > 100 ? ` Además ahorra ${pesos(r.ahorroCasetas)} en casetas.` : "";
+  const caseta = r.ahorroCasetas > 100 ? ` Además ahorraría cerca de ${redondo(r.ahorroCasetas)} pesos en casetas, según tarifas en parte estimadas.` : "";
   if (r.conviene === "desvio") li.push(`Este cálculo usa un desvío. Baja el riesgo ${Math.round(100 * r.bajaRiesgo)} % y tarda ${tarda(r.desvio.horas - r.principal.horas)} que la ruta principal, que va en 1 de ${redondo(r.principal.unoEn)}.${caseta}`);
   else if (r.desvio && r.valorDeCorte) li.push(`Hay un desvío con ${Math.round(100 * r.bajaRiesgo)} % menos riesgo. Evitar el robo lo paga con cargas de más de ${corto(Math.ceil(r.valorDeCorte / 1e5) * 1e5)}.${caseta}`);
   else li.push("No encontramos un desvío que valga la pena. Tendría que bajar el riesgo 20 % sin alargar mucho el viaje ni cruzar más zonas mal registradas.");
   $("#r-consejos").innerHTML = li.map((x) => `<li>${x}</li>`).join("");
   $("#r-cuenta").innerHTML = [["Distancia y tiempo", `${pesos(A.km)} km, ${A.horas.toFixed(1)} h`], ["Diésel", pesos(A.diesel)], [A.casetaEstimada > .1 ? "Casetas, en parte estimadas" : "Casetas", pesos(A.casetas)], ["Tiempo de la unidad", pesos(A.tiempo)], [`Pérdida esperada con ${corto(q.valor)}`, pesos(A.perdida)], ["Costo por viaje, en pesos", pesos(A.operacion + A.perdida), "suma"], ["Pérdida al año con 100 viajes al mes", pesos(Math.round(A.perdida * 12) * 100)]].map(([a, b, c]) => `<dt${c ? ' class="suma"' : ""}>${a}</dt><dd${c ? ' class="suma"' : ""}>${b}</dd>`).join("");
-  $("#r-nota").textContent = `${estado.cerca ? `Usamos ${estado.cerca[1]} porque queda junto a ${estado.cerca[0]}. ` : ""}Es una estimación con datos públicos, todavía sin probar contra viajes reales.${A.mal >= .4 ? ` El ${Math.round(100 * A.mal)} % de este riesgo viene de zonas mal registradas por la fiscalía.` : ""}`;
+  $("#r-nota").textContent = `${estado.cerca ? `Usamos ${estado.cerca[1]} porque queda junto a ${estado.cerca[0]}. ` : ""}Es una estimación con datos públicos, todavía sin probar contra viajes reales.${A.mal >= .4 ? ` El ${Math.round(100 * A.mal)} % de este riesgo viene de zonas mal registradas por la fiscalía.` : ""}${A.sinDato >= .2 ? ` El ${Math.round(100 * A.sinDato)} % del camino cruza estados sin cifra propia de las aseguradoras, así que el riesgo real puede ser mayor.` : ""}`;
   $("#respuesta").hidden = false; $("#inicio").classList.add("con-respuesta");
   const tr = `${na} a ${nb}, salida ${hh(q.hora)}, carga de ${pesos(q.valor)} pesos`;
   $("#correo").href = `mailto:georisk.latam@gmail.com?subject=${encodeURIComponent("Piloto GeoRisk, " + na + " a " + nb)}&body=${encodeURIComponent("Hola. Me interesa esta ruta.\n\n" + tr + "\n\nEmpresa y número de unidades\n")}`;
@@ -116,7 +116,7 @@ function decir() {
 // ---------- escenas ----------
 function ponerModo(m) {
   estado.modo = m; mapa?.modo(m); $$("[data-modo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modo === m)));
-  $("#modo-dice").textContent = m === "oficial" ? "Querétaro e Hidalgo se apagan. No es que ahí no roben, es que casi nadie lo anota como robo a transportista." : "Con los vehículos asegurados que se robaron, la misma autopista vuelve a encenderse.";
+  $("#modo-dice").textContent = m === "oficial" ? "Querétaro e Hidalgo se apagan. No es que ahí no roben, es que casi nadie lo anota como robo a transportista." : "Con los vehículos asegurados que se robaron, la misma autopista vuelve a encenderse. En 17 estados no hay cifra propia, así que ahí la luz es un promedio y puede quedarse corta.";
 }
 function irEscena(n) {
   if (n === escena) return; escena = n; if (dia && n === "piso") verDia(); $("#reloj").classList.toggle("fuera", n === "piso"); mapa?.pausar(n === "piso");

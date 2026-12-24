@@ -417,7 +417,7 @@ export function entender(texto, ciudades, { ahora = new Date(), previo = null } 
 
 // ---------- respuesta ----------
 // Mismas reglas que GeoRisk.opciones en el motor de Python.
-const BAJA = .2, ALARGA = 1.25, REGISTRO = .1;                      // baja mínima de riesgo, tiempo máximo, tolerancia de mal registro
+const BAJA = .2, ALARGA = 1.25, REGISTRO = .03;                      // baja mínima de riesgo, tiempo máximo, tolerancia de mal registro
 export function responder({ origen, destino, hora, valor } = {}, datosRutas) {
   if (!Number.isInteger(origen) || !Number.isInteger(destino)) return null;
   const clave = `${Math.min(origen, destino)}-${Math.max(origen, destino)}`, R = Object.hasOwn(datosRutas.rutas, clave) ? datosRutas.rutas[clave] : null;
@@ -432,7 +432,7 @@ export function responder({ origen, destino, hora, valor } = {}, datosRutas) {
     return {
       km: r.km, horas: r.h, diesel: r.die, casetas: r.cas, tiempo: r.tie, operacion: r.die + r.cas + r.tie,
       prob: p, unoEn: 1 / p, unoEnBajo: 1 / (p * r.alto), unoEnAlto: 1 / (p * r.bajo),       // de menor a mayor: unoEnBajo < unoEn < unoEnAlto
-      perdida: p * v, mal: r.mal, casetaEstimada: r.cest ?? 0, geo: origen < destino ? r.geo.slice() : voltear(r.geo),
+      perdida: p * v, mal: r.mal, sinDato: r.sin ?? 0, casetaEstimada: r.cest ?? 0, geo: origen < destino ? r.geo.slice() : voltear(r.geo),
     };
   };
   const principal = ficha(R.a), desvio = R.b ? ficha(R.b) : null;
