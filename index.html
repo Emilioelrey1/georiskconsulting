@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GeoRisk, riesgo de robo por ruta y por hora</title>
-<meta name="description" content="Escribe una ruta, una hora y lo que vale la carga. GeoRisk estima el riesgo de robo a transportista en México y dice en pesos si conviene cambiar la hora o la ruta.">
+<title>GeoRisk, carga y elecciones en México</title>
+<meta name="description" content="GeoRisk hace dos cosas con datos públicos de México. Calcula el riesgo de robo a transportista por ruta y por hora, y reparte un resultado electoral nacional entre los 32 estados. En las dos enseña cuánto falla.">
 <meta property="og:title" content="GeoRisk">
-<meta property="og:description" content="Riesgo de robo a transportista por ruta y por hora, con datos públicos y los errores a la vista.">
+<meta property="og:description" content="Robo a transportista y elecciones en México, con datos públicos y los errores a la vista.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7'/%3E%3Cpath d='M4 27A17 17 0 0 1 28 27' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M13 24 15.2 5h1.6L19 24z' fill='%23ff5230'/%3E%3C/svg%3E">
 <link rel="preload" href="fuentes/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/estilo.css">
 </head>
-<body>
-<a class="saltar" href="#texto">Ir a la consulta de ruta</a>
+<body data-vista="portada">
+<script>{ const h = decodeURIComponent(location.hash.slice(1)); document.body.dataset.vista = !h || h === "portada" ? "portada" : /^e(lecciones|-)/.test(h) ? "elecciones" : "carga"; }</script>
+<a class="saltar" href="#principal">Ir al contenido</a>
 <canvas id="mapa" aria-hidden="true"></canvas>
+<canvas id="estados" aria-hidden="true"></canvas>
 <div class="velo" aria-hidden="true"></div>
 <div id="letreros" aria-hidden="true"></div>
 <div class="zoom" role="group" aria-label="Acercar el mapa">
@@ -24,8 +26,14 @@
 </div>
 
 <header class="cabeza">
-  <a class="marca" href="#inicio">GeoRisk</a>
-  <nav aria-label="Secciones">
+  <div class="nombre"><a class="marca" href="#portada">GeoRisk</a><span class="de" data-en="carga">Carga</span><span class="de" data-en="elecciones">Elecciones</span></div>
+  <nav data-en="elecciones" aria-label="Secciones de elecciones">
+    <a href="#e-prueba">La prueba</a>
+    <a href="#e-falta">Lo que falta</a>
+    <a href="#e-vota">Qué se vota</a>
+    <a class="boton" href="#e-contacto">Para consultoras</a>
+  </nav>
+  <nav data-en="carga" aria-label="Secciones de carga">
     <a href="#la57">La 57</a>
     <a href="#rutas">Tus rutas</a>
     <a href="#aciertos">Aciertos y errores</a>
@@ -34,7 +42,16 @@
   </nav>
 </header>
 
-<main>
+<main id="principal" tabindex="-1">
+<section class="portada" id="portada" data-en="portada" aria-labelledby="t-portada">
+  <h1 id="t-portada">Calculamos riesgos en México y enseñamos cuánto fallamos</h1>
+  <div class="puertas">
+    <a class="puerta" href="#carga"><b>Carga</b><span>Qué tan probable es que roben tu camión según la ruta y la hora, y cuánto te cuesta.</span><i>Entrar a carga</i></a>
+    <a class="puerta" href="#elecciones"><b>Elecciones</b><span>Cómo se reparte un resultado nacional entre los 32 estados, rumbo a junio de 2027.</span><i>Entrar a elecciones</i></a>
+  </div>
+</section>
+
+<div id="carga" data-en="carga">
 <section class="escena" id="inicio" aria-labelledby="t-inicio">
   <div class="mando">
     <h1 id="t-inicio"><span class="pregunta">¿Qué riesgo de robo corre tu camión a las</span> <span class="gigante"><span class="hora-viva" data-hora>22:00</span><span class="duda">?</span></span></h1>
@@ -103,10 +120,16 @@
     <div class="cuenta" aria-hidden="true"><p><b id="c-f">0</b> <span>robos en la fiscalía estatal</span></p><p class="edo" id="c-e">Estado de México</p><p><b id="c-a">0</b> <span>vehículos asegurados robados</span></p></div>
     <div class="calzada" id="calzada" aria-hidden="true"></div>
   </div>
-  <div class="cierre57">
-    <p class="grande">En San Juan del Río y Querétaro las aseguradoras contaron 889 vehículos pesados robados. La fiscalía del estado no anotó un solo robo a transportista.</p>
-    <p>Los robos existen, y todo indica que los lleva la fiscalía federal, que no publica por municipio. En 2020 abrió <a href="https://www.tyt.com.mx/nota/guanajuato-donde-mas-crece-el-robo-a-transportistas">517 carpetas en Querétaro</a>, y en 2022 la revista TyT contó <a href="https://www.tyt.com.mx/nota/robo-al-autotransporte-de-carga-crece-6-7-en-2022">580 casos</a> sumando los dos fueros. En esos años la fiscalía estatal tenía cero. No encontramos el dato federal por estado de 2024 y 2025.</p>
-    <p>Las dos cuentas no miden lo mismo. La fiscalía estatal anota robos a transportistas con o sin seguro. AMIS, la asociación que reúne a casi todas las aseguradoras del país y no a una sola, cuenta solo vehículos pesados asegurados, con el tractor y cada remolque por separado, y publica nada más los 15 municipios con más robos de cada corte, por eso hay tramos sin su cifra y tres municipios con meses recorridos. Las rayas son de todo el municipio, porque el dato público no dice en qué kilómetro fue. Una mancha ancha no señala el peor tramo, sino un municipio con muchos robos y poca autopista.</p>
+  <div class="cierre57" aria-labelledby="t-cierre">
+    <h3 id="t-cierre">El mismo lugar, los mismos tres años</h3>
+    <p class="donde">San Juan del Río y Querétaro, de 2023 a 2025</p>
+    <div class="careo">
+      <div class="nadie"><p><b>0</b> robos a transportista, según la fiscalía del estado</p><div class="campo57" aria-hidden="true"></div></div>
+      <div class="muchos"><p><b>889</b> vehículos pesados robados, según las aseguradoras</p><div class="campo57" id="rayas889" aria-hidden="true"></div></div>
+    </div>
+    <p class="remate">Los robos existen. Todo indica que los lleva la fiscalía federal, que no los publica por municipio.</p>
+    <details><summary>Por qué lo creemos</summary><p>En 2020 la fiscalía federal abrió <a href="https://www.tyt.com.mx/nota/guanajuato-donde-mas-crece-el-robo-a-transportistas">517 carpetas en Querétaro</a>, y en 2022 la revista TyT contó <a href="https://www.tyt.com.mx/nota/robo-al-autotransporte-de-carga-crece-6-7-en-2022">580 casos</a> sumando los dos fueros. En esos años la fiscalía estatal tenía cero. No encontramos el dato federal por estado de 2024 y 2025.</p></details>
+    <details><summary>Qué cuenta cada quien</summary><p>Las dos cuentas no miden lo mismo. La fiscalía estatal anota robos a transportistas con o sin seguro. AMIS, la asociación que reúne a casi todas las aseguradoras del país y no a una sola, cuenta solo vehículos pesados asegurados, con el tractor y cada remolque por separado, y publica nada más los 15 municipios con más robos de cada corte, por eso hay tramos sin su cifra y tres municipios con meses recorridos. Las rayas son de todo el municipio, porque el dato público no dice en qué kilómetro fue. Una mancha ancha no señala el peor tramo, sino un municipio con muchos robos y poca autopista.</p></details>
     <details><summary>Ver los números por municipio</summary><div class="tabla" id="tabla57" tabindex="0" role="region" aria-label="Robos por municipio en la 57"></div></details>
   </div>
 </section>
@@ -219,10 +242,111 @@
       <label for="ruta-contacto">Tu ruta y cuántos viajes haces al mes</label>
       <div class="campo"><input id="ruta-contacto" type="text" maxlength="200" enterkeyhint="send" placeholder="Querétaro a Nuevo Laredo, 60 viajes"><button type="submit" class="boton">Pedir una prueba</button></div>
     </form>
-    <p class="correo">Se abre tu correo con el mensaje listo. También puedes escribir a <a id="correo" href="mailto:georisk.latam@gmail.com?subject=Prueba%20GeoRisk">georisk.latam@gmail.com</a> <button type="button" id="copiar">Copiar el correo</button></p>
+    <p class="correo">Se abre tu correo con el mensaje listo. También puedes escribir a <a id="correo" href="mailto:georisk.latam@gmail.com?subject=Prueba%20GeoRisk">georisk.latam@gmail.com</a> <button type="button" class="copiar">Copiar el correo</button></p>
   </div>
 <footer><p>GeoRisk, México. Esta página no usa rastreadores. La cuenta se hace en tu navegador y tu consulta solo queda en el enlace, para que puedas compartirla. El dictado lo procesa el servicio de voz del navegador.</p><p>Imagen de la Tierra de NASA Earth Observatory (Blue Marble y luces nocturnas), con relieve de Natural Earth.</p></footer>
 </section>
+</div>
+
+<div id="elecciones" data-en="elecciones">
+<section class="escena e-inicio" id="e-inicio" aria-labelledby="t-e">
+  <div class="mando">
+    <h1 id="t-e"><span class="pregunta">Si Morena, PT y PVEM sacan juntos en el país</span> <span class="gigante"><span data-nac>57</span><small>%</small></span></h1>
+    <div class="ficha">
+      <label for="e-estado">así quedarían en</label>
+      <select id="e-estado"></select>
+      <p class="queda" id="e-queda" aria-live="polite"></p>
+      <p class="contexto" id="e-contexto"></p>
+    </div>
+    <p class="aparte"><b>No es un pronóstico de 2027.</b> Es una cuenta que toma el resultado nacional que tú pongas y lo reparte como se ha repartido el voto.</p>
+    <p class="clave neutra"><i aria-hidden="true"></i>Mueve la barra y toca un estado. Más claro es más voto por esos tres partidos en diputaciones federales.</p>
+  </div>
+</section>
+<div class="reloj" id="barra-e">
+  <div class="reloj-dice"><output data-nac-largo for="nacional">57 % en el país</output><span id="e-mitad"></span></div>
+  <div class="via lisa"><input id="nacional" type="range" min="30" max="70" step="0.5" value="57" aria-label="Porcentaje nacional de Morena, PT y PVEM"><div class="marcas" id="e-marcas" aria-hidden="true"></div></div>
+  <button type="button" id="e-vuelve" class="hueco">Volver a 2024</button>
+</div>
+
+<div class="piso">
+<section id="e-prueba" aria-labelledby="t-e-prueba">
+  <div class="dos">
+    <div>
+      <h2 id="t-e-prueba">Por estado falla 4.8 puntos en promedio</h2>
+      <p>Lo probamos con las ocho elecciones de diputaciones federales de 2003 a 2024. En cada una le dimos al modelo el resultado nacional y lo que se sabía de elecciones anteriores, y tuvo que decir cuánto sacaba el bloque del presidente en cada estado.</p>
+      <p>Repetir el resultado de la elección anterior habría fallado 8.4 puntos. Mover a todos los estados lo mismo que se movió el país habría fallado 5.0, así que la ventaja del modelo todavía es chica.</p>
+    </div>
+    <div class="faltas" id="e-errores"></div>
+  </div>
+  <figure class="grafica">
+    <div class="tope-e"><h3>Lo que dijo el modelo y lo que pasó</h3><label>Elección <select id="e-anio"></select></label></div>
+    <div class="leyenda" aria-hidden="true"><span class="l-real">Lo que pasó</span><span class="l-dijo">Lo que dijo el modelo</span></div>
+    <div id="e-grafica" class="mancuernas"></div>
+    <p class="nota-e" id="e-nota"></p>
+  </figure>
+</section>
+
+<section id="e-falta" class="e-falta" aria-labelledby="t-e-falta">
+  <h2 id="t-e-falta">Lo que falta para dar un pronóstico</h2>
+  <ol class="pasos">
+    <li><h3>Cómo vota cada estado</h3><p>Es lo que ves en el mapa. El modelo aprendió cuánto se separa cada estado del país con once elecciones, de 1994 a 2024.</p><b>Listo</b></li>
+    <li><h3>Cuánto saca cada quien en el país</h3><p>Probamos con la aprobación presidencial y la economía del país, la idea de un modelo de Estados Unidos que desde 2000 habría acertado el ganador en 95 % de los estados. Aquí, en once elecciones, falló 8 puntos en promedio. Suponer que el gobierno cambia lo de siempre falla 6. No alcanza. Este dato tiene que salir de las encuestas, y cada casa va a pesar según cuánto acertó antes.</p><b class="no">Falta</b></li>
+    <li><h3>Qué tan seguro es</h3><p>Miles de elecciones simuladas en las que los estados parecidos se mueven juntos, para dar un rango y no un solo número. Con cada encuesta nueva la cuenta se vuelve a hacer.</p><b class="no">Falta</b></li>
+  </ol>
+  <p class="promesa">No vamos a publicar un número para 2027 hasta que el modelo completo le gane a la cuenta más simple en elecciones pasadas.</p>
+</section>
+
+<section id="e-vota" class="hoja" aria-labelledby="t-e-vota">
+  <h2 id="t-e-vota">Qué se vota el 6 de junio de 2027</h2>
+  <div class="vota">
+    <p><b>500</b> diputaciones federales, 300 por distrito y 200 por lista</p>
+    <p><b>17</b> gubernaturas</p>
+    <p><b>19,609</b> cargos locales, contando esas gubernaturas</p>
+  </div>
+  <p class="gob"><b>Eligen gubernatura</b> Aguascalientes, Baja California, Baja California Sur, Campeche, Chihuahua, Colima, Guerrero, Michoacán, Nayarit, Nuevo León, Querétaro, Quintana Roo, San Luis Potosí, Sinaloa, Sonora, Tlaxcala y Zacatecas.</p>
+  <p>La ley prohíbe publicar encuestas del 3 de junio hasta que cierren las últimas casillas. En esos días esta página no se va a mover.</p>
+  <details class="metodo"><summary>Cómo se calcula y de dónde salen los datos</summary>
+    <p>En escala logística, la distancia de cada estado al resultado nacional depende de su distancia en las dos elecciones federales anteriores. Los pesos son 0.60 para la última y 0.21 para la de antes. Después todos los estados se corren lo mismo hasta que el promedio, pesado por votos, da el resultado nacional.</p>
+    <p>El bloque del presidente es el PRI hasta 2000, el PAN de 2003 a 2012, el PRI con el PVEM en 2015 y también con Nueva Alianza en 2018, y Morena con el PT y el PVEM desde 2021. En 2000 el PAN iba con el PVEM y sus votos no se pueden separar. Todavía no hay forma de saber si en 2027 los tres partidos irán juntos en todos los distritos.</p>
+    <p>El rango del mapa es de 7 puntos para cada lado. En la prueba, 81 de cada 100 estados quedaron dentro.</p>
+    <p>El cálculo es para el voto y no para las curules. Pasar de votos a los 300 distritos es el siguiente trabajo.</p>
+    <h3>Datos</h3>
+    <ul>
+      <li><a href="https://github.com/emagar/elecRetrns">Eric Magar, ITAM, resultados electorales de México desde 1964</a>, con licencia MIT. Los de 2024 son los cómputos del INE antes de las sentencias del Tribunal.</li>
+      <li>Aprobación presidencial de Consulta Mitofsky, de 1994 a 2021, y de El Financiero en 2024. <a href="https://datos.bancomundial.org/indicador/NY.GDP.PCAP.KD.ZG?locations=MX">PIB por persona del Banco Mundial</a>.</li>
+      <li><a href="https://politica.expansion.mx/mexico/2026/09/10/ine-elecciones-2027-inicia-proceso-electoral">Cargos de 2027 según el INE</a></li>
+      <li><a href="https://www.diputados.gob.mx/LeyesBiblio/pdf/LGIPE.pdf">Ley General de Instituciones y Procedimientos Electorales</a>, artículo 251, sobre la publicación de encuestas</li>
+    </ul>
+    <h3>Trabajos en los que se apoya</h3>
+    <ul id="e-refs">
+      <li><a href="https://doi.org/10.1017/S1049096524000994">Enns, Colner, Kumar y Lagodny, 2025</a>. Aprobación presidencial y economía de cada estado de Estados Unidos.</li>
+      <li><a href="https://doi.org/10.1080/01621459.2012.737735">Linzer, 2013</a>. Un pronóstico por estado que se corrige con encuestas conforme se acerca la elección.</li>
+      <li><a href="https://doi.org/10.1162/99608f92.fc62f1e1">Heidemanns, Gelman y Morris, 2020</a>. Estados parecidos que se mueven juntos y encuestas que fallan más de lo que dice su margen.</li>
+      <li><a href="https://doi.org/10.1016/j.ijforecast.2019.05.012">Lauderdale, Bailey, Blumenau y Rivers, 2020</a>. De miles de entrevistas en todo el país a cada demarcación.</li>
+      <li><a href="https://doi.org/10.1016/j.electstud.2016.06.007">Mendoza y Nieto-Barajas, 2016</a>. Un método bayesiano para los conteos rápidos de las elecciones presidenciales de México.</li>
+    </ul>
+  </details>
+</section>
+
+<section class="quien" aria-labelledby="t-e-quien">
+  <h2 id="t-e-quien">Quién lo hace</h2>
+  <p class="grande">Soy Juan Emilio Cruz Lara, licenciado en Ciencias Políticas y Administración Pública por la UNAM. GeoRisk no trabaja para ningún partido ni recomienda por quién votar.</p>
+</section>
+</div>
+
+<section id="e-contacto" class="escena final" aria-labelledby="t-e-contacto">
+  <div class="mando">
+    <h2 id="t-e-contacto">¿Haces encuestas o consultoría?</h2>
+    <p>La primera vez es gratis. Con tu encuesta nacional te devolvemos los 32 estados con su rango y con el error de cada elección pasada.</p>
+    <form id="f-e" autocomplete="off">
+      <label for="firma">Tu firma y qué elección te interesa</label>
+      <div class="campo"><input id="firma" type="text" maxlength="200" enterkeyhint="send" placeholder="Diputaciones federales 2027"><button type="submit" class="boton">Escribirnos</button></div>
+    </form>
+    <p class="correo">Se abre tu correo con el mensaje listo. También puedes escribir a <a href="mailto:georisk.latam@gmail.com?subject=GeoRisk%20Elecciones">georisk.latam@gmail.com</a> <button type="button" class="copiar">Copiar el correo</button></p>
+  </div>
+<footer><p>GeoRisk, México. Esta página no usa rastreadores y la cuenta se hace en tu navegador.</p><p>Imagen de la Tierra de NASA Earth Observatory (Blue Marble y luces nocturnas), con relieve de Natural Earth.</p></footer>
+</section>
+</div>
 </main>
 
 <noscript><p class="sinjs">Esta página necesita JavaScript para calcular rutas. Escríbenos a georisk.latam@gmail.com y te mandamos el cálculo.</p></noscript>

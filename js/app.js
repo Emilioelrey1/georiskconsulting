@@ -5,6 +5,7 @@ import { la57 } from "./la57.js";
 import { leer, ordenar } from "./lista.js";
 import { iniciar, ruta } from "./rutero.js";
 import { plano } from "./plano.js";
+import { elecciones } from "./elecciones.js";
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const raiz = document.documentElement, quieto = matchMedia("(prefers-reduced-motion: reduce)");
@@ -13,7 +14,7 @@ const corto = (n) => n >= 1e6 ? `${(n / 1e6).toLocaleString("es-MX", { maximumFr
 const tarda = (h) => { const m = Math.round(h * 60 / 5) * 5; return Math.abs(m) < 5 ? "lo mismo" : `${Math.abs(m) < 90 ? Math.abs(m) + " minutos" : Math.abs(h).toFixed(1) + " horas"} ${m > 0 ? "más" : "menos"}`; };
 const traer = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
 const estado = { hora: 22, q: null, r: null, modo: "corregido", voz: false };
-let poligonos = [], redMapa = [], PAIS = [], mapa = null, franja = [1, 1, 1, 1], rutas = null, ciudades = [], letreros = [], escena = "inicio", parcial = null, pendiente = null;
+let poligonos = [], redMapa = [], PAIS = [], mapa = null, franja = [1, 1, 1, 1], rutas = null, ciudades = [], letreros = [], escena = "", parcial = null, pendiente = null, vista = document.body.dataset.vista, votos = null;
 
 // ---------- hora y luz ----------
 function ponerHora(h, { desde = "barra" } = {}) {
@@ -108,13 +109,13 @@ function encuadre() {
 const punto = (n) => ciudades.find((c) => c.n === n).p, chico = () => innerWidth <= 900;
 const llamar = (c) => (c >= 26 && ciudades.some((x, i) => i !== c && x.n === ciudades[c].n) ? conEstado(c) : ciudades[c].n), frase = (q) => `${llamar(q.de ?? q.origen)} a ${llamar(q.a ?? q.destino)}, ${hh(q.hora)}, ${q.valor >= 1e6 && q.valor % 1e5 === 0 ? corto(q.valor) : `${pesos(q.valor)} pesos`}`;
 function guardarEnlace() { if (!estado.q) return; const t = frase(estado.q); $("#texto").value = t; try { history.replaceState(null, "", `${location.pathname}#q=${encodeURIComponent(t)}`); } catch {} }
-function verPais() { // el país a la derecha, para que el texto quede sobre el Pacífico
-  if (!mapa) return; if (chico()) anchoPais = base = mapa.encuadrar(PAIS, { arriba: 76, derecha: 14, abajo: Math.max(innerHeight * .5, innerHeight - $("#inicio .mando").getBoundingClientRect().top - scrollY + 2), izquierda: 14 }).ancho; else anchoPais = base = mapa.encuadrar(PAIS, { arriba: 84, derecha: 34, abajo: 118, izquierda: Math.min(innerWidth * .325, 640) }).ancho;
+function verPais(ms = 1600) { // el país a la derecha, para que el texto quede sobre el Pacífico
+  if (!mapa) return; if (chico()) anchoPais = base = mapa.encuadrar(PAIS, { arriba: 76, derecha: 14, abajo: Math.max(innerHeight * .5, innerHeight - $("#inicio .mando").getBoundingClientRect().top - scrollY + 2), izquierda: 14 }, { ms }).ancho; else anchoPais = base = mapa.encuadrar(PAIS, { arriba: 84, derecha: 34, abajo: 118, izquierda: Math.min(innerWidth * .325, 640) }, { ms }).ancho;
 }
 function verCorredor() { const p = ["Ciudad de México", "Toluca", "Pachuca", "Querétaro", "San Luis Potosí"].flatMap(punto); if (mapa) corredor = mapa.encuadrar(chico() ? p.slice(0, 2).concat(p.slice(6, 8)) : p, chico() ? { arriba: 50, derecha: 60, abajo: Math.min(innerHeight - 190, $("#cero .mando").offsetHeight + 150), izquierda: 60 } : { arriba: 130, derecha: 90, abajo: 190, izquierda: Math.min(innerWidth * .53, 820) }); }
 function cerrar() {
   estado.q = estado.r = null; $("#respuesta").hidden = true; ponerHora(estado.hora, { desde: "cerrar" }); $("#inicio").classList.remove("con-respuesta"); mapa?.ruta(null); verPais(); marcarCiudades(); $("#aviso").textContent = "";
-  $("#correo").href = "mailto:georisk.latam@gmail.com?subject=Prueba%20GeoRisk"; try { history.replaceState(null, "", location.pathname); } catch {} $("#texto").focus({ preventScroll: true });
+  $("#correo").href = "mailto:georisk.latam@gmail.com?subject=Prueba%20GeoRisk"; try { history.replaceState(null, "", "#carga"); } catch {} $("#texto").focus({ preventScroll: true });
 }
 const llano = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 let turnoRuta = 0;
@@ -164,13 +165,16 @@ function ponerModo(m) {
   $("#modo-dice").textContent = m === "oficial" ? "Querétaro e Hidalgo casi se borran. Ahí también roban, pero los casos suelen quedar en la fiscalía federal." : "Con los vehículos asegurados que se robaron, la misma autopista vuelve a aparecer. En 17 estados no hay cifra propia, así que ahí la luz es un promedio y puede quedarse corta.";
 }
 function irEscena(n) {
-  if (n === escena) return; const de = escena; escena = n; const fin = n === "final", mapaSolo = n === "inicio" || n === "cero"; if (dia && !mapaSolo) verDia();
-  $("#mapa").classList.toggle("fuera", n === "piso"); $(".velo").classList.toggle("fuera", n !== "inicio" && n !== "cero"); ["#reloj", ".zoom"].forEach((x) => $(x).classList.toggle("fuera", !mapaSolo)); mapa?.pausar(n === "piso"); if (n !== "via" && apagada) { apagada = 0; $("#mapa").style.opacity = $("#letreros").style.opacity = ""; }
+  if (n === escena) return; const de = escena; escena = n; const fin = n === "final", mapaSolo = n === "inicio" || n === "cero", llega = de && de !== n ? 1900 : 0; if (dia && !mapaSolo) verDia();
+  mapa?.vias(vista === "carga", { suave: !!de }); $("#estados").classList.toggle("ve", n === "estados"); $("#barra-e").classList.toggle("fuera", n !== "estados");
+  $("#mapa").classList.toggle("fuera", n === "piso"); $(".velo").classList.toggle("fuera", !mapaSolo && n !== "estados"); ["#reloj", ".zoom"].forEach((x) => $(x).classList.toggle("fuera", !mapaSolo)); mapa?.pausar(n === "piso"); if (n !== "via" && apagada) { apagada = 0; $("#mapa").style.opacity = $("#letreros").style.opacity = ""; }
   if (n === "via") { ponerModo("corregido"); if (de === "cero" || !corredor) corredor ??= null; if (!corredor) verCorredor(); lejos57 = null; mapa?.ruta(d57?.geo ? { geo: d57.geo, desvio: d57.resto, viva: true } : null); mapa?.hora(21.5); guiar57(); }
   else if (fin) { mapa?.ruta(null); ponerModo("corregido"); mapa?.planeta(chico() ? { radio: innerWidth * .41, x: innerWidth * .56, y: 178 } : { radio: innerHeight * .46, x: innerWidth * .755, y: innerHeight * .47 }); mapa?.hora(15.4, { suave: false }); }
-  else if (mapaSolo) mapa?.hora(estado.hora, { suave: de === "via" });
+  else if (n === "portada") { mapa?.ruta(null); mapa?.planeta({ ...(chico() && innerHeight > 500 ? { radio: Math.min(innerWidth * .36, innerHeight * .185), x: innerWidth / 2, y: innerHeight * .355 } : { radio: Math.min(innerHeight * .335, innerWidth * .235), x: innerWidth / 2, y: innerHeight * .485 }), ms: llega }); mapa?.hora(16.2, { suave: !!de }); }
+  else if (n === "estados") { mapa?.ruta(null); mapa?.hora(23, { suave: !!de }); votos?.encuadrar(llega); }
+  else if (mapaSolo) mapa?.hora(estado.hora, { suave: de === "via" || de === "portada" });
   if (n === "cero") { mapa?.ruta(null); verCorredor(); if (!cero) { cero = true; ponerModo("oficial"); } else ponerModo($("[data-modo][aria-pressed=true]")?.dataset.modo ?? "corregido"); }
-  if (n === "inicio") { ponerModo("corregido"); if (estado.r) pintar(); else verPais(); }
+  if (n === "inicio") { ponerModo("corregido"); if (estado.r) pintar(); else verPais(de === "portada" ? 1900 : de ? 1600 : 0); }
   marcarCiudades();
 }
 // Del corredor a la 57 completa. Mientras se baja, la cámara se aleja sin girar.
@@ -187,7 +191,8 @@ function guiar57() {
 }
 let cero = false;
 function mirarEscena() {
-  const H = innerHeight, y = (q) => $(q).getBoundingClientRect().top; irEscena(y("#contacto") < H * 1.15 ? "final" : y("#rutas") < H * .12 ? "piso" : y("#la57") < H ? "via" : y("#cero") < H * .55 ? "cero" : "inicio");
+  const H = innerHeight, y = (q) => $(q).getBoundingClientRect().top; if (vista !== "carga") $("#letreros").classList.add("fuera"); if (vista === "portada") return irEscena("portada"); if (vista === "elecciones") return irEscena(y("#e-contacto") < H * 1.15 ? "final" : y("#e-prueba") < H * .12 ? "piso" : "estados");
+  irEscena(y("#contacto") < H * 1.15 ? "final" : y("#rutas") < H * .12 ? "piso" : y("#la57") < H ? "via" : y("#cero") < H * .55 ? "cero" : "inicio");
   if (escena === "via") guiar57(); if (escena === "inicio") $(".zoom").classList.toggle("fuera", chico() && scrollY > 70); $("#letreros").classList.toggle("fuera", (escena !== "inicio" && escena !== "cero" && !(escena === "via" && apagada < 1)) || (escena === "inicio" && scrollY > 70));
 }
 
@@ -217,7 +222,7 @@ function abrir(c) { abierto = c; for (const l of letreros) l.b.classList.toggle(
 function marcarCiudades() { abrir(escena !== "inicio" || estado.r ? null : abierto); }
 let cercaVista = null, anchoVisto = 1e5, libre = false;
 function colocar(c) {
-  if (!mapa || !letreros.length) return; if (c) { anchoVisto = c.camara.ancho; libre = c.libre; }
+  if (!mapa || !letreros.length || vista !== "carga") return; if (c) { anchoVisto = c.camara.ancho; libre = c.libre; }
   const k = anchoVisto / anchoPais, inicio = escena === "inicio", cerca = inicio && !estado.r && libre && k < .8, q = inicio ? estado.q : null, caja = $("#letreros");
   if (cerca !== cercaVista) { cercaVista = cerca; caja.classList.toggle("cerca", cerca);  $("#inicio").classList.toggle("explora", cerca); if (!cerca && abierto && !c) abierto = null; }
   mapa.tacto(inicio);
@@ -325,6 +330,9 @@ async function muestra() { // sale de los mismos datos y la misma cuenta que la 
 }
 function porEstado(E) { $("#tabla-estados").innerHTML = `<table><thead><tr><th scope="col">Estado</th><th scope="col">Robos por cada 100 millones de km de camión</th><th scope="col">Contra el promedio del país</th><th scope="col">Denuncias de 2023 a 2025</th><th scope="col">Cifra propia de aseguradoras</th></tr></thead><tbody>${Object.values(E).sort((a, b) => b.propio - a.propio || b.corregido - a.corregido).map((s) => `<tr><td>${s.n}</td><td>${s.corregido.toFixed(1)}</td><td>${(s.corregido / nacional).toFixed(1)} veces</td><td>${s.den.toLocaleString("es-MX")}</td><td>${s.propio ? "sí" : "no, es un promedio"}</td></tr>`).join("")}</tbody></table>`; }
 
+// Una raya por cada vehículo que contaron las aseguradoras en San Juan del Río y Querétaro
+{ const C = 64, F = Math.ceil(889 / C); $("#rayas889").innerHTML = `<svg viewBox="0 0 ${C * 10} ${F * 16}" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke" d="${Array.from({ length: 889 }, (_, i) => `M${(i % C) * 10 + 5} ${Math.floor(i / C) * 16 + 2}v11`).join("")}"/></svg>`; }
+
 // ---------- arranque ----------
 $("#hora").oninput = (e) => { if (dia) verDia(); ponerHora(+e.target.value); };
 $("#hora").onchange = guardarEnlace; $("#dia").onclick = verDia; $("#cerrar").onclick = cerrar;
@@ -335,12 +343,29 @@ $("#ejemplos").onclick = (e) => { const b = e.target.closest("button"); if (b) {
 $("#r-consejos").onclick = (e) => { const b = e.target.closest("[data-ir]"); if (b) { ponerHora(+b.dataset.ir, { desde: "boton" }); guardarEnlace(); $("#r-ruta").focus({ preventScroll: true }); } };
 $$("[data-modo]").forEach((b) => { b.onclick = () => ponerModo(b.dataset.modo); });
 $("#f-contacto").onsubmit = (e) => { e.preventDefault(); const t = $("#ruta-contacto").value.trim(); if (!t) { $("#ruta-contacto").focus(); return; } location.href = `mailto:georisk.latam@gmail.com?subject=${encodeURIComponent("Prueba GeoRisk")}&body=${encodeURIComponent(`Hola. Me interesa esta ruta.\n\n${t}\n\nEmpresa y número de unidades\n`)}`; };
-$("#copiar").onclick = async (e) => { try { await navigator.clipboard.writeText("georisk.latam@gmail.com"); e.target.textContent = "Correo copiado"; } catch { e.target.textContent = "Selecciona el correo y cópialo"; } setTimeout(() => { e.target.textContent = "Copiar el correo"; }, 2500); };
-$$(".cabeza a[href^='#'], .varias a").forEach((a) => { a.onclick = (e) => { e.preventDefault(); const d = $(a.getAttribute("href")); d.scrollIntoView(); d.tabIndex = -1; d.focus({ preventScroll: true }); }; });
+$$(".copiar").forEach((b) => { b.onclick = async (e) => { try { await navigator.clipboard.writeText("georisk.latam@gmail.com"); e.target.textContent = "Correo copiado"; } catch { e.target.textContent = "Selecciona el correo y cópialo"; } setTimeout(() => { e.target.textContent = "Copiar el correo"; }, 2500); }; });
+// ---------- las dos puertas ----------
+// Todo vive en una sola página. Lo que va después del gato dice en cuál de las tres vistas se está, y el botón de regresar del navegador funciona.
+const TITULO = { portada: "GeoRisk, carga y elecciones en México", carga: "GeoRisk Carga, riesgo de robo por ruta y por hora", elecciones: "GeoRisk Elecciones, del país a los 32 estados" };
+const deQuien = (id) => (!id || id === "portada" ? "portada" : id.startsWith("q=") ? "carga" : document.getElementById(id)?.closest("[data-en]")?.dataset.en ?? "portada");
+function irVista(id, { foco = true } = {}) {
+  const v = deQuien(id), ancla = id && id !== v && !id.startsWith("q=") ? document.getElementById(id) : null;
+  if (v !== vista) {
+    if (dia) verDia(); vista = v; document.body.dataset.vista = v; document.title = TITULO[v]; scrollTo({ top: 0, behavior: "instant" }); mirarEscena();
+    if (v === "carga" && rutas) muestra(); if (foco && !ancla) { const h = document.querySelector(`[data-en="${v}"] h1`); h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  }
+  if (ancla) { ancla.scrollIntoView(); ancla.tabIndex = -1; ancla.focus({ preventScroll: true }); } else if (v === "portada" || id === v) scrollTo({ top: 0, behavior: "smooth" });
+  if (id?.startsWith("q=")) { const t = new URLSearchParams(id).get("q"); if (t && t !== $("#texto").value) { $("#texto").value = t.slice(0, 200); pedir(t.slice(0, 200)); } }
+}
+const enGato = () => { const h = location.hash.slice(1); try { return h.startsWith("q=") ? h : decodeURIComponent(h); } catch { return ""; } };
+addEventListener("click", (e) => { const a = e.target.closest?.("a[href^='#']"); if (!a || a.classList.contains("saltar") || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); const id = a.getAttribute("href").slice(1); if (deQuien(id) !== vista) try { history.pushState(null, "", `#${id}`); } catch {} irVista(id); });
+addEventListener("popstate", () => irVista(enGato(), { foco: false }));
+document.title = TITULO[vista];
+$("#f-e").onsubmit = (e) => { e.preventDefault(); location.href = `mailto:georisk.latam@gmail.com?subject=${encodeURIComponent("GeoRisk Elecciones")}&body=${encodeURIComponent(`Hola. Me interesa el reparto por estado.\n\n${$("#firma").value.trim()}\n`)}`; };
 let quietud = 0, dormido = false; const despierta = () => { clearTimeout(quietud); if (dormido && escena !== "piso") mapa?.pausar(false); dormido = false; quietud = setTimeout(() => { if (!dia && escena !== "piso") { dormido = true; mapa?.pausar(true); } }, 30000); }; // sin nadie enfrente, el mapa descansa
  ["pointermove", "pointerdown", "keydown", "scroll", "touchstart"].forEach((n) => addEventListener(n, despierta, { passive: true }));
 addEventListener("keydown", (e) => { if (e.key === "Escape" && estado.r && escena === "inicio") cerrar(); });
-addEventListener("scroll", mirarEscena, { passive: true }); let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (A) aciertos(A); if (rutas) muestra(); marcarCiudades(); if (escena === "inicio") estado.r ? encuadre() : verPais(); else if (escena === "cero") verCorredor(); else { if (escena === "via") { verCorredor(); lejos57 = null; } escena = ""; mirarEscena(); } }, 180); });
+addEventListener("scroll", mirarEscena, { passive: true }); let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (A) aciertos(A); if (rutas && vista === "carga") muestra(); votos?.medir(); marcarCiudades(); if (escena === "inicio") estado.r ? encuadre() : verPais(); else if (escena === "cero") verCorredor(); else { if (escena === "via") { verCorredor(); lejos57 = null; } escena = ""; mirarEscena(); } }, 180); });
 const ahora = new Date(), AHORA = Math.floor((ahora.getHours() + ahora.getMinutes() / 60) * 4) / 4;
 let A = null; ponerHora(AHORA, { desde: "inicio" });
 traer("datos/ruta57.json").then((d) => { d57 = { geo: d.geo, resto: d.resto, ...la57(d, { calzada: $("#calzada"), fiscalia: $("#c-f"), aseguradoras: $("#c-a"), estado: $("#c-e"), tabla: $("#tabla57") }) }; guiar57(); }).catch(() => { $("#tira").textContent = "No se pudo cargar la 57. Recarga la página."; });
@@ -348,10 +373,11 @@ traer("datos/aciertos.json").then((d) => { A = d; aciertos(d); }).catch(() => { 
 const R0 = "datos/rutas/", antes = { [`${R0}lugares.json`]: traer(`${R0}lugares.json`), [`${R0}red.json`]: traer(`${R0}red.json`) }; Object.values(antes).forEach((p) => p.catch(() => 0));
 const bajar = (u) => antes[u] ?? (u.endsWith(".bin") ? fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }) : traer(u));
 Promise.all([traer("datos/mapa.json"), traer(`${R0}muestra.json`)]).then(async ([m, mu]) => {
-  franja = m.franja; poligonos = m.estadosPol; redMapa = m.red; PAIS = m.contorno.reduce((x, y) => (y.length > x.length ? y : x)); estados = m.estados; nacional = m.nacional; mapa = crearMapa($("#mapa"), m, { alCuadro: colocar }); hacerLugares(m.lugares); porEstado(m.estados); window.georisk = { mapa, estado, ponerHora };
-  if (!mapa) { $("#mapa").hidden = $("#letreros").hidden = true; $(".palanca").hidden = $("#modo-dice").hidden = true; } ponerModo("corregido"); ponerHora(AHORA, { desde: "inicio" }); verPais(); mirarEscena();
+  franja = m.franja; poligonos = m.estadosPol; redMapa = m.red; PAIS = m.contorno.reduce((x, y) => (y.length > x.length ? y : x)); estados = m.estados; nacional = m.nacional; mapa = crearMapa($("#mapa"), m, { alCuadro: (c) => { colocar(c); if (escena === "estados") votos?.pintar(); } }); hacerLugares(m.lugares); porEstado(m.estados); window.georisk = { mapa, estado, ponerHora };
+  traer("datos/elecciones.json").then((d) => { votos = elecciones(d, { mapa, poligonos, pais: PAIS, nombres: Object.fromEntries(Object.entries(estados).map(([k, v]) => [k, v.n])), chico }); window.georisk.votos = votos; if (escena === "estados") votos.encuadrar(0); }).catch((e) => { console.error(e); $("#e-queda").textContent = "No se pudieron cargar los datos. Recarga la página."; });
+  if (!mapa) { $("#mapa").hidden = $("#letreros").hidden = true; $(".palanca").hidden = $("#modo-dice").hidden = true; } ponerModo("corregido"); ponerHora(AHORA, { desde: "inicio" }); escena = ""; mirarEscena();
   const L = await iniciar({ base: R0, red: m.red, traer: bajar }), otros = (await antes[`${R0}lugares.json`]).otros;
   ciudades = [...L, ...otros.map(([n, e, de, km, hab, al]) => ({ n, e, estado: estados[e].n, de, km, hab, alias: al ? [al] : [] }))]; rutas = { rutas: {} }; MUESTRAS = mu;
-  hacerLugares([...L.map((c) => [c.n, ...c.p, c.e, c.hab]), ...m.lugares.filter((x) => !L.some((c) => c.p[0] === x[1] && c.p[1] === x[2]))]); marcarCiudades(); muestra(); window.georisk.listo = true;
+  hacerLugares([...L.map((c) => [c.n, ...c.p, c.e, c.hab]), ...m.lugares.filter((x) => !L.some((c) => c.p[0] === x[1] && c.p[1] === x[2]))]); marcarCiudades(); if (vista === "carga") muestra(); window.georisk.listo = true;
   const q = new URLSearchParams(location.hash.slice(1)).get("q") ?? new URLSearchParams(location.search).get("q"); if (pendiente ?? q) { const t = (pendiente ?? q).slice(0, 200); $("#texto").value = t; preguntar(t); }
 }).catch((e) => { fallo = true; console.error(e); $("#aviso").textContent = "No se pudieron cargar los datos del mapa. Recarga la página o escríbenos a georisk.latam@gmail.com."; });

@@ -327,7 +327,8 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
 
   /* estado vivo */
   let W = 1, H = 1, dpr = 1, calidad = 1, visible = true, pausado = false, vivo = true, perdido = false, pide = 0, sucio = true, antes = 0, reloj = 0, pasos = 0;
-  let horaVer = 22, horaMeta = 22, subida = quieto.matches ? 1 : 0;
+  let horaVer = 22, horaMeta = 22, subida = quieto.matches ? 1 : 0, viasAl = 1, viasMeta = 1; // viasAl apaga carreteras, luces y cortinas cuando la vista no es la de carga
+ 
   let modoActual = "corregido", tModo = 1; const riesDe = new Float32Array(33), riesA = new Float32Array(33), ries = new Float32Array(33);
   const llenar = (a, m) => { for (const k in datos.estados) a[+k] = datos.estados[k][m]; }; llenar(riesDe, modoActual); riesA.set(riesDe); ries.set(riesDe);
   let cam = { x: 0, y: -400, ancho: ANCHO_PAIS, giro: 0, cabeceo: 45 }, vuelo = null, intento = { tipo: "nombre", v: "pais", margen: null };
@@ -474,16 +475,16 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
     cinta(B.borde, { ancho: 0.5, color: [1, 1, 1], al: mezcla(0.26, 0.15, lejos) * resto * orbita * orbita });
     cinta(B.costa, { ancho: 0.8, color: [1, 1, 1], al: mezcla(0.16, 0.34, lejos) * orbita });
     // Luz que la cortina deja en el suelo
-    cinta(B.cintas, { ancho: 2.5 * cerca, porTrafico: 9 * cerca, color: via, tinte: 1, halo: 0.13 * resto * subida });
-    cinta(B.cintas, { ancho: 0.32 * cerca, porTrafico: 1.35 * cerca, minimo: 0.5, color: via, al: mezcla(0.95, 0.5, foco) * mezcla(1, 0.8, lejos) * orbita, tinte: 0.62 * resto, eje: 0.55, ejeCol: negro });
+    if (viasAl > 0.003) cinta(B.cintas, { ancho: 2.5 * cerca, porTrafico: 9 * cerca, color: via, tinte: 1, halo: 0.13 * resto * subida * viasAl });
+    if (viasAl > 0.003) cinta(B.cintas, { ancho: 0.32 * cerca, porTrafico: 1.35 * cerca, minimo: 0.5, color: via, al: mezcla(0.95, 0.5, foco) * mezcla(1, 0.8, lejos) * orbita * viasAl, tinte: 0.62 * resto, eje: 0.55, ejeCol: negro });
 
     const fuerza = (a, b, tope) => gl.uniform4f(uso.uFuerza, a, b, tope, 0.72);
     const preparar = (alza) => { usar(P.cort); u3("uBajo", bajo); u3("uAlto", alto); u1("uKz", k * subida); u1("uTope", 90); u1("uAlza", alza); u1("uCaida", 2.1); u1("uGrueso", limitar(1.1 + 0.9 * cerca, 1.6, 6) * dpr); u1("uRevela", 9); u1("uAclara", alza > 1 ? 0 : 0.34 * limitar(cam.ancho / 16000, 0.35, 1)); };
-    preparar(1); fuerza(0.24 * resto, 2.1 * resto, 0.86); tramos(B.cortinas);
+    if (viasAl > 0.003) { preparar(1); fuerza(0.24 * resto * viasAl, 2.1 * resto * viasAl, 0.86); tramos(B.cortinas); }
 
     const lucesDe = (b, tex, { n, color, al, radio, carril }) => { usar(P.luces); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(uso.uCam, 0); u1("uPasos", pasos); u1("uCarril", carril * dpr); u1("uRadio", radio * dpr); u1("uParte", n); u4("uColor", color, al); u1("uTapa", 0.9); tramos(b); };
     const conLuces = !quieto.matches, lz = N3(FARO);
-    if (conLuces) lucesDe(B.flota, T.red, { n: W < 700 ? 750 : 1500, color: lz, al: 0.95 * mezcla(1, 0.3, foco), radio: limitar(0.56 * Math.pow(cerca, 0.8), 0.55, 2.2), carril: 0.55 * cerca });
+    if (conLuces && viasAl > 0.003) lucesDe(B.flota, T.red, { n: W < 700 ? 750 : 1500, color: lz, al: 0.95 * mezcla(1, 0.3, foco) * viasAl, radio: limitar(0.56 * Math.pow(cerca, 0.8), 0.55, 2.2), carril: 0.55 * cerca });
 
     if (trazo && rutaAl > 0.003) {
       const claro = N3(RUTA), ancho = limitar(1.55 * Math.pow(cerca, 0.75), 1.7, 5), r = revela * 1.03;
@@ -511,6 +512,7 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
     }
     factor = factorSuave(horaVer, datos.franja); if (texturas && listo < 1) { listo = q ? 1 : Math.min(1, listo + dt / 1400); sigue = true; }
     if (tModo < 1) { tModo = q ? 1 : Math.min(1, tModo + dt / 1100); const u = suaveLargo(tModo); for (let i = 1; i < 33; i++) ries[i] = mezcla(riesDe[i], riesA[i], u); sigue = true; }
+    if (viasAl !== viasMeta) { viasAl = q ? viasMeta : limitar(viasAl + (viasMeta > viasAl ? dt : -dt) / 700, 0, 1); sigue = true; }
     if (subida < 1) { reloj += dt; subida = q ? 1 : cuerda(limitar((reloj - 150) / 1500, 0, 1)); sigue = true; }
     if (guia) {
       const u = q ? 1 : 1 - Math.exp(-s / guia.tau), g = guia.c, listo = Math.abs(Math.log(cam.ancho / g.ancho)) < 0.0008 && Math.hypot(cam.x - g.x, cam.y - g.y) < g.ancho * 0.0004 && Math.abs(cam.giro - g.giro) < 0.02 && Math.abs((cam.cy || 0) - (g.cy || 0)) < 0.3;
@@ -619,10 +621,14 @@ export function crearMapa(canvas, datos, { alCuadro } = {}) {
     calcular(puntos, margen, { giro = null, cabeceo = null } = {}) { return resolver({ tipo: "puntos", v: puntos.slice(), margen, giro, cabeceo }); },
     guiar(c, tau = 0.09) { vuelo = null; inercia = [0, 0]; intento = { tipo: "guia", v: c }; guia = { c, tau }; sucio = true; despertar(); },
     // El planeta completo, con México al frente. radio, x, y en px de pantalla
-    planeta({ radio, x, y, ms = 0 }) { const f = FOCO * Math.max(W, H), D = RT / Math.sin(Math.atan(radio / f)), c = { x: 2000, y: -9000, ancho: ((D - RT) * W) / f, giro: 0, cabeceo: 0, cx: x - W / 2, cy: y - H / 2 }; intento = { tipo: "libre", v: c }; volar(c, ms); },
+    planeta({ radio, x, y, ms = 0, lon = 2000, lat = -9000 }) { const f = FOCO * Math.max(W, H), D = RT / Math.sin(Math.atan(radio / f)), c = { x: lon, y: lat, ancho: ((D - RT) * W) / f, giro: 0, cabeceo: 0, cx: x - W / 2, cy: y - H / 2 }; intento = { tipo: "libre", v: c }; volar(c, ms); },
     irA(x, y, ancho = 6500, margen = {}) { const c = dentro({ ...cam, x, y, ancho: Math.min(ancho, cam.ancho), cabeceo: 46, cx: ((margen.izquierda || 0) - (margen.derecha || 0)) / 2, cy: ((margen.arriba || 0) - (margen.abajo || 0)) / 2 }); intento = { tipo: "libre", v: c }; volar(c, 1500); },
     proyectar(x, y, z = 0) { const v = vistaViva(), p = pasa(v, x, y, z), ok = p[2] > v.d * 0.1; return { x: p[0], y: p[1], visible: ok && p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H }; },
     altura(id) { return (ries[+id] || 0) * factor * kz(cam.ancho) * subida; },
+    // Carreteras y luces de riesgo, encendidas o apagadas
+    vias(si, { suave: s = true } = {}) { viasMeta = si ? 1 : 0; if (!s) viasAl = viasMeta; sucio = true; despertar(); },
+    // La proyección de este momento, para dibujar muchos puntos encima sin recalcular la cámara
+    proyector() { const v = vistaViva(); return (x, y) => pasa(v, x, y, 0); },
     pausar(si) { pausado = !!si; if (pausado) dormir(); else { sucio = true; despertar(); } },
     cuadro(ms = 16) { avanzar(ms); if (!perdido) { dibujar(); avisar(); } },
     destruir() { vivo = false; dormir(); mirador.disconnect(); regla.disconnect(); for (const [o, n, f] of oyentes) o.removeEventListener(n, f); if (!perdido) { bajarRuta(); for (const k in B) if (B[k].vbo) soltar(B[k]); gl.deleteVertexArray(B.vacio); gl.deleteTexture(T.red); T.suelo.forEach((t) => gl.deleteTexture(t)); for (const k in P) gl.deleteProgram(P[k].p); } },

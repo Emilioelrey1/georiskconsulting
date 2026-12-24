@@ -1,6 +1,6 @@
 # GeoRisk
 
-Página de GeoRisk, riesgo de robo a transportista por ruta y por hora en México, con datos públicos y los errores a la vista.
+Página de GeoRisk. Tiene una portada con dos puertas. Carga calcula el riesgo de robo a transportista por ruta y por hora. Elecciones reparte un resultado nacional entre los 32 estados. Las dos usan datos públicos de México y enseñan cuánto fallan.
 
 No necesita compilarse. Para verla en tu computadora, abre una terminal en esta carpeta y corre
 
@@ -11,6 +11,8 @@ y entra a http://localhost:8000
 ## Qué hay
 
 - `index.html` y `css/estilo.css`, el texto y la cara de la página.
+- Las tres vistas viven en `index.html`. El navegador muestra una según lo que va después del gato, `#portada`, `#carga` o `#elecciones`. Los enlaces de ruta `#q=` abren carga.
+- `js/elecciones.js`, pinta los 32 estados sobre el planeta y reparte el resultado nacional que se elija. `datos/elecciones.json` trae lo que aprendió el modelo y la prueba con ocho elecciones. Los resultados electorales son los que compila Eric Magar (ITAM) en https://github.com/emagar/elecRetrns, con licencia MIT.
 - `js/luz.js`, los colores del mapa, el sol de cada hora y el factor por hora. El dato viene en cuatro turnos y para dibujar se usa una curva continua que en cada turno promedia justo lo mismo.
 - `js/mapa.js`, el mapa en WebGL2 sobre una Tierra esférica con foto de satélite. Cada carretera levanta una cortina de luz, más alta y más roja donde hay más robos por camión que pasa. Se arrastra, y se acerca con los botones, doble clic, pellizco o Ctrl y rueda.
 - `js/consulta.js`, entiende la ruta escrita o dictada, con los 2,470 municipios del país, hace la cuenta y reparte los descansos de la NOM-087.
@@ -31,6 +33,8 @@ El detalle fino por municipio y hora no va en este repositorio.
 
 ## Cambios del 24 de diciembre de 2026
 
+- La página abre con una portada y dos puertas, y se agregó la parte de elecciones. No publica un pronóstico de 2027.
+- El cierre de la 57 pone frente a frente las dos cuentas de San Juan del Río y Querétaro.
 - Las casetas usan la tarifa vigente de la SICT para cinco ejes, desde el 30 de noviembre de 2026, en las autopistas por donde pasa 91 % de la carga que usa cuota. Antes era 40 %. Contra el trazador de la SICT, en 59 rutas comparables, el error mediano baja de 34 % a 8 %.
 - Se puede preguntar por casi cualquier ruta del país. Antes eran 325 pares entre 26 ciudades.
 - La respuesta dice a qué hora se llega con los descansos de la norma y cerca de dónde toca parar.
